@@ -239,13 +239,14 @@
   - **准出标准** 预期 V2，涉及共享契约、并行汇总或无法圈定影响面时 V3。AC-9、AC-10 通过，原始事件可以重算报告，甘特图能区分并行和等待，确认前无真实发送。
   - **交接** `timeline.py` 提供 `analyze`（分段/总耗时/重叠/等待/甘特图与来源事件 ID）、`compare`（同口径校验、失败率与成功轮次中位数、改善率、预算/正确性/副作用判定）与 `report`（从原始事件复算 Markdown 报告）；`performance.md`、`PERF_REPORT.md` 模板固化起止口径、事件契约、无收益与失败保留规则，路由与 `SKILL.md` 已移除性能参考的未交付标注。脱敏实测报告与原始事件落盘 `docs/audit/PERF_REPORT.md`、`docs/audit/PERF_REPORT_product.md` 与 `docs/audit/perf/`。2 项验收测试已激活并通过（39 项测试中 36 通过、3 项待激活）。下一步在 Phase 6 实现发布准备、故障与反馈，激活 AC-11、AC-12。
 
-- [ ] **Phase 6 · 发布准备、故障与反馈（串行集成）**
+- [x] **Phase 6 · 发布准备、故障与反馈（串行集成）**
   - **前置依赖** Phase 5。
   - **输入** 样例版本、制品标识、测试结果、隔离部署替身、故障与用户反馈。
   - **输出** `references/release.md`、`references/maintenance.md`、`assets/RELEASE.md`、`assets/POSTMORTEM.md`、`tests/test_operations.py`。
   - **核心变更** 明确授权与版本匹配、发布前检查、回滚演练、观测结果、复盘和待办去重。验证发布准备与真实发布的边界。
   - **待激活验收测试** `tests/test_operations.py::test_ac11`、`tests/test_operations.py::test_ac12`。
   - **准出标准** V3。AC-11、AC-12 通过，所有生产副作用为零，授权不匹配时替身调用数为零，维护反馈可追溯到下一轮待办。
+  - **交接** `operations.py` 提供 `release`（发布前检查、授权与制品/目标匹配、隔离演练本地替身与重复续推幂等、生产调用恒为零、五阶段状态受环境回执与观察数据约束）、`intake`（串联版本、症状、处置证据、回归测试与待办，证据不足不确认根因，按版本/场景/影响/症状去重并回流待办与 BACKLOG.md）与 `postmortem`（模板渲染并标注未确认假设）；`release.md`、`maintenance.md`、`RELEASE.md`、`POSTMORTEM.md` 固化发布与维护流程，路由与 `SKILL.md` 已移除发布/维护参考的未交付标注。2 项验收测试已激活并通过（42 项测试中 41 通过、1 项待激活）。下一步在 Phase 7 完成双端验收、审查与归档，激活 AC-13。
 
 - [ ] **Phase 7 · 双端验收、审查与归档（串行）**
   - **前置依赖** Phase 6。
@@ -266,3 +267,4 @@
 | 2026-12-17 | Phase 0 | 确认 | 用户通过蓝图并授权开始 Phase 0 |
 | 2026-12-17 | Phase 4 | 确认 | 用户指令推进 Phase 4，激活 AC-6、AC-7 |
 | 2026-12-17 | Phase 5 | 确认 | 用户指令推进 Phase 5，激活 AC-9、AC-10 |
+| 2026-12-17 | Phase 6 | 确认 | 用户指令推进 Phase 6，激活 AC-11、AC-12 |

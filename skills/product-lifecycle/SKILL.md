@@ -16,7 +16,8 @@ description: 面向软件产品的需求讨论、方案规划、研发测试、�
 5. 产品讨论与方案阶段使用[产品需求与交互设计](references/product.md)、[技术方案与架构取舍](references/design.md)及 `assets/PRD.md`、`assets/PLAN.md` 模板；写入前运行 `scripts/product.py guard-write` 校验越界写入，需求映射用 `scripts/product.py check-plan` 检查覆盖、未知需求与关键假设。
 6. 研发、测试与治理阶段使用[研发、测试与交付](references/delivery.md)、[代码审查](references/review.md)与[重构与瘦身](references/refactoring.md)；用 `scripts/verify.py classify` 判定 V1/V2/V3 并核对命令结果，用 `scripts/verify.py gate` 检查待激活测试、失败测试与确认级 P0/P1，熔断时用 `snapshot` 或 `circuit-breaker` 保留现场。
 7. 性能优化与实测阶段使用[性能优化与实测](references/performance.md)与 `assets/PERF_REPORT.md`；先按同一口径保留原始事件，用 `scripts/timeline.py analyze` 计算总耗时、重叠、等待与甘特图，用 `compare` 核对口径、失败率与预算并判定优化是否成立，再用 `report` 生成 `docs/audit/PERF_REPORT.md`。涉及真实发送、发布或生产环境时停在确认前，不得用合成样例宣称真实提速。
-8. 路由结果包含 `unavailable_references` 时，明确告知用户对应专项流程尚未交付，不输出虚假成功；可先交付只读分析，或建议使用目标项目已有流程。
+8. 发布准备、上线演练、故障与反馈维护阶段使用[发布准备与上线](references/release.md)、[故障与反馈维护](references/maintenance.md)及 `assets/RELEASE.md`、`assets/POSTMORTEM.md`；用 `scripts/operations.py release` 核对发布前检查、授权与制品匹配，只在本地替身记录授权匹配的隔离演练，用 `intake` 将故障与反馈按版本、场景、影响和症状去重写入待办，用 `postmortem` 生成复盘。生产发布、回滚与数据修复必须分别获得明确授权，默认停在授权前，生产调用数为零。
+9. 路由结果包含 `unavailable_references` 时，明确告知用户对应专项流程尚未交付，不输出虚假成功；可先交付只读分析，或建议使用目标项目已有流程。
 
 ## 行为边界
 
