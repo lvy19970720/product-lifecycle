@@ -2,7 +2,7 @@
 
 - **审查范围**：`master` 分支 `d2d6af9`（Phase 0–6）至 Phase 7 工作区改动，含新增双端接续演练 `tests/handoff_drill.py` 与分发/路由/状态/发布/验证脚本
 - **关联蓝图**：`docs/ITERATION_PLAN.md`
-- **审查结论**：`⚠️ 仅存在 P2/P3 改进项，可转入 BACKLOG 后放行`（已确认的 1 个 P0、7 个 P1 已修复并补防回归测试，P2 已转入 `docs/BACKLOG.md`）
+- **审查结论**：`✅ P0/P1/P2 已全部修复并补防回归测试`（1 个 P0、7 个 P1 修复于 `9460ee6`；CR-09~CR-14 六项 P2 修复于 `de3d070`）
 
 ## 一、 缺陷明细清单（按 P0 -> P3 排序）
 
@@ -153,50 +153,50 @@ def safe_target(project, platform):
 
 ### [CR-09] [严重级别：P2] | [置信度：Confirmed] | `skills/product-lifecycle/scripts/timeline.py::compare_datasets`
 - **【缺陷归类】**：逻辑漏洞 / 边界条件
-- **【当前状态】**：`TRANSFERRED @ docs/BACKLOG.md`
+- **【当前状态】**：`FIXED @ de3d070`
 - **【潜在风险】**：改善率恰好等于阈值时被 `<= threshold` 判为无收益。
 - **【最小侵入修复建议】**：仅在改善率为 0 或低于阈值时拒绝，并补边界断言。
-- **【防回归验证方式】**：已转入 `docs/BACKLOG.md` CR-09。
+- **【防回归验证方式】**：`tests/test_performance.py::test_compare_accepts_improvement_equal_to_threshold` 覆盖阈值相等、略低于阈值与零改善三种边界。
 
 ### [CR-10] [严重级别：P2] | [置信度：Confirmed] | `skills/product-lifecycle/scripts/timeline.py::analyze_timeline/_render_gantt`
 - **【缺陷归类】**：逻辑漏洞 / 边界条件
-- **【当前状态】**：`TRANSFERRED @ docs/BACKLOG.md`
+- **【当前状态】**：`FIXED @ de3d070`
 - **【潜在风险】**：时间轴起点非零时甘特图按绝对时间定位，条块可能显示空白。
 - **【最小侵入修复建议】**：渲染前统一减去 `origin` 并补非零起点用例。
-- **【防回归验证方式】**：已转入 `docs/BACKLOG.md` CR-10。
+- **【防回归验证方式】**：`tests/test_performance.py::test_analyze_normalizes_nonzero_origin_gantt` 验证非零起点时区间与条块按相对时间渲染。
 
 ### [CR-11] [严重级别：P2] | [置信度：Confirmed] | `skills/product-lifecycle/scripts/timeline.py::_render_report`
 - **【缺陷归类】**：契约与重构风险
-- **【当前状态】**：`TRANSFERRED @ docs/BACKLOG.md`
+- **【当前状态】**：`FIXED @ de3d070`
 - **【潜在风险】**：报告只读取 `timeline.measurement_contract`，忽略顶层合同，可能漏掉 `prepared_before_start` 等校验。
 - **【最小侵入修复建议】**：合并两层合同并校验关键标记。
-- **【防回归验证方式】**：已转入 `docs/BACKLOG.md` CR-11。
+- **【防回归验证方式】**：`tests/test_performance.py::test_report_merges_top_level_contract_flags` 验证顶层合同标记生效且正常合同保持有效。
 
 ### [CR-12] [严重级别：P2] | [置信度：Confirmed] | `tools/package_skill.py::compare/install`
 - **【缺陷归类】**：容错与可观测性
-- **【当前状态】**：`TRANSFERRED @ docs/BACKLOG.md`
+- **【当前状态】**：`FIXED @ de3d070`
 - **【潜在风险】**：目标同名路径为目录时被视为 `create`，写入抛 `IsADirectoryError` 且可能留下半安装文件。
 - **【最小侵入修复建议】**：比较阶段识别类型冲突，并保证写入原子性或失败清理。
-- **【防回归验证方式】**：已转入 `docs/BACKLOG.md` CR-12。
+- **【防回归验证方式】**：`tests/test_entry.py::test_install_reports_type_conflict_without_partial_write` 验证文件与父目录类型冲突均被前置阻断且工作区快照不变。
 
 ### [CR-13] [严重级别：P2] | [置信度：Confirmed] | `tools/validate.py::validate_package`
 - **【缺陷归类】**：兼容性问题
-- **【当前状态】**：`TRANSFERRED @ docs/BACKLOG.md`
+- **【当前状态】**：`FIXED @ de3d070`
 - **【潜在风险】**：直接调用 Python 3.12 才提供的 `Path.is_junction()`，在通用 Python 3 环境可能报 `AttributeError`。
 - **【最小侵入修复建议】**：使用 `getattr` 回退或明确最低版本。
-- **【防回归验证方式】**：已转入 `docs/BACKLOG.md` CR-13。
+- **【防回归验证方式】**：`tests/test_entry.py::test_validate_package_works_without_path_is_junction` 在移除 `Path.is_junction` 时仍通过结构校验。
 
 ### [CR-14] [严重级别：P2] | [置信度：Confirmed] | `tests/`
 - **【缺陷归类】**：测试覆盖缺口
-- **【当前状态】**：`TRANSFERRED @ docs/BACKLOG.md`
+- **【当前状态】**：`FIXED @ de3d070`
 - **【潜在风险】**：`gate` 未激活/意外激活分支、发布 `rollback`/`data_fix` 意图与目标未批准用例、复盘证据不足/问题列表非空场景、AC-10 三轮以上样本与时间预算断言缺少针对性覆盖。
 - **【最小侵入修复建议】**：按清单补少量定向用例。
-- **【防回归验证方式】**：已转入 `docs/BACKLOG.md` CR-14。
+- **【防回归验证方式】**：`test_delivery.py::test_gate_flags_unactivated_and_unexpected_activation`、`test_operations.py::test_release_blocks_rollback_data_fix_and_unapproved_target`、`test_postmortem_marks_unconfirmed_root_cause_and_links_backlog` 与 `test_performance.py::test_ac10` 已覆盖上述场景。
 
 ---
 
 ## 二、 闭环转化动作记录
 
 1. **P0 / P1 缺陷（CR-01 ~ CR-08）**：已登记到 `docs/ITERATION_PLAN.md` §5【变更与熔断记录】，完成修复并补充防回归测试，执行 V3 全量验证后提交 `fix(cr)`；本报告状态更新为对应 commit hash。
-2. **P2 建议（CR-09 ~ CR-14）**：已追加至 `docs/BACKLOG.md`，不阻塞本轮交付。
-3. **结论**：确认级 P0/P1 清零，可进入 Phase 7 双端验收、人工确认与归档。
+2. **P2 建议（CR-09 ~ CR-14）**：已从 `docs/BACKLOG.md` 全部完成并补回归测试，提交 `de3d070`，V3 全量复验通过。
+3. **结论**：确认级 P0/P1 清零，P2 待办已全部关闭，可进入归档。
