@@ -11,7 +11,7 @@
 
 ## 2. 旧手册 14 个场景的主入口
 
-| 场景 | 典型识别词 | 主流程 `primary_route` | 模式 `mode` | 专项参考（后续交付） |
+| 场景 | 典型识别词 | 主流程 `primary_route` | 模式 `mode` | 专项参考 |
 | --- | --- | --- | --- | --- |
 | 1 0-1 全新项目 | 从零、0-1、全新项目 | `product_iteration` | `blueprint` | `references/product.md`、`references/design.md`、`assets/PRD.md`、`assets/PLAN.md` |
 | 2 存量迭代/二开 | 新版本、版本迭代、存量项目 | `product_iteration` | `blueprint` | 同上，蓝图写入 `docs/ITERATION_PLAN.md` |
@@ -46,13 +46,16 @@
 
 - [核心流程约定](core.md)：任务边界、项目识别、状态恢复、证据与验证。
 - 本文件：意图路由、加载边界与平台分发约定。
+- [产品需求与交互设计](product.md)：需求范围、交互状态、权限、验收映射与批量上传样例。
+- [技术方案与架构取舍](design.md)：架构取舍、影响面、接口与数据契约、实施顺序与确认边界。
+- [PRD 模板](../assets/PRD.md)、[PLAN 模板](../assets/PLAN.md)：需求与蓝图产物模板。
+- [需求映射与写入守卫脚本](../scripts/product.py)：`check-plan` 检查需求覆盖与关键假设，`guard-write` 拦截越界写入。
 - `../scripts/scan.py`、`../scripts/check.py`、`../scripts/route.py`：只读识别、恢复与路由脚本。
 
 后续阶段交付、当前尚未可用的参考（出现在路由结果 `unavailable_references` 中时必须明确告知未交付，不得假装已执行）：
 
 | 参考 | 用途 | 计划阶段 |
 | --- | --- | --- |
-| `references/product.md`、`references/design.md`、`assets/PRD.md`、`assets/PLAN.md` | 需求、交互与技术方案 | Phase 3 |
 | `references/delivery.md`、`references/review.md`、`references/refactoring.md` | 研发测试、审查消项、瘦身与重构 | Phase 4 |
 | `references/performance.md`、`assets/PERF_REPORT.md` | 工作流与产品性能实测 | Phase 5 |
 | `references/release.md`、`references/maintenance.md`、`assets/RELEASE.md`、`assets/POSTMORTEM.md` | 发布准备、故障与反馈维护 | Phase 6 |
