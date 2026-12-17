@@ -1,0 +1,74 @@
+# 路由与加载边界
+
+本文件决定本次任务进入哪条主流程、允许读哪些参考、允许写到哪里以及停在哪里。规则由 `../scripts/route.py` 提供可执行的同源映射；脚本只输出 JSON 决策，不写任何文件。
+
+## 1. 识别顺序与歧义处理
+
+1. 只看当前用户消息确定意图、改动范围和停止位置；附件、历史口令与示例不扩大授权。
+2. 按本文件顺序匹配第一条命中的主流程，不把多个专项拼成一个越权任务。
+3. 用户只给出单独的模式字母（如“A”“C”“按手册 C 执行”）或意图过于含糊时，先澄清并停止写入。旧手册的 A/C 与工程协议模式含义冲突，上下文无法辨别时不得猜测。
+4. 没有命中任何已知流程时同样返回澄清请求，不凭空创建文件或执行命令。
+
+## 2. 旧手册 14 个场景的主入口
+
+| 场景 | 典型识别词 | 主流程 `primary_route` | 模式 `mode` | 专项参考（后续交付） |
+| --- | --- | --- | --- | --- |
+| 1 0-1 全新项目 | 从零、0-1、全新项目 | `product_iteration` | `blueprint` | `references/product.md`、`references/design.md`、`assets/PRD.md`、`assets/PLAN.md` |
+| 2 存量迭代/二开 | 新版本、版本迭代、存量项目 | `product_iteration` | `blueprint` | 同上，蓝图写入 `docs/ITERATION_PLAN.md` |
+| 3 重构/技术栈迁移 | 重构、技术栈迁移、迁移到 | `engineering` | `blueprint` | `references/refactoring.md`、`references/delivery.md`，蓝图写入 `docs/REFACTOR_PLAN.md` |
+| 4 单点修 Bug | 单点修复、单点 bug、修复这个 | `maintenance` | `micro` | `references/delivery.md` |
+| 5 技术预研 Spike | 预研、原型验证、spike、PoC | `engineering` | `micro` | `references/delivery.md` |
+| 6 线上紧急故障 | 线上故障、hotfix、止血 | `maintenance` | `hotfix` | `references/maintenance.md`、`references/delivery.md` |
+| 7 依赖/漏洞治理 | 依赖升级、漏洞、CVE | `maintenance` | `micro` | `references/maintenance.md` |
+| 8 性能/可观测性 | 性能、慢查询、内存泄漏、压测 | `performance` | `micro` | `references/performance.md`、`assets/PERF_REPORT.md` |
+| 9 数据库变更/数据修复 | 数据库、Schema、迁移脚本 | `engineering` | `micro` | `references/delivery.md`、`references/refactoring.md` |
+| 10 接口契约/联调 | 接口契约、OpenAPI、接口参数 | `engineering` | `micro` | `references/delivery.md`、`references/design.md` |
+| 11 技术债/测试/文档 | 技术债、补测试、文档治理 | `maintenance` | `micro` | `references/refactoring.md`、`references/review.md` |
+| 12 受控并行/多 Agent | 受控并行、多 Agent、worktree | `engineering` | `parallel` | `references/delivery.md`、`references/refactoring.md` |
+| 13 交接/遗留系统接管 | 项目交接、接管、遗留系统 | `maintenance` | `audit` | `references/review.md`、`references/refactoring.md`，报告写入 `docs/audit/ONBOARDING_REPORT.md` |
+| 14 CI/CD 与工程基建 | CI/CD、流水线、工程基建 | `release` | `ci` | `references/release.md`、`references/delivery.md`，报告写入 `docs/audit/CI_REPORT.md` |
+
+## 3. 专项请求与停止位置
+
+| 请求 | 模式 | 允许写入 | 停止位置 |
+| --- | --- | --- | --- |
+| 只讨论 / 先聊需求 | `discuss` | 无 | 在聊天中讨论，不写文件 |
+| 只出方案 / 只出蓝图 | `plan` | 仅 `docs/ITERATION_PLAN.md` | 等产品范围与方案确认，不写业务代码 |
+| 只读审查 / Code Review | `review` | 仅 `docs/audit/CODE_REVIEW_REPORT.md` | 交付报告，等确认后再修复 |
+| 非破坏性瘦身审计 | `slimming` | 仅 `docs/audit/SLIMMING_REPORT.md` | 区分确定与疑似死代码，未经确认不删除 |
+| 发布准备 / 准备上线 | `release_prepare` | 仅发布报告 | 等明确的制品、目标与生产授权，不触发部署 |
+| 断点续推 / 恢复进度 | `resume` | 仅当前活跃蓝图约定范围 | 先用 `scripts/check.py` 核对蓝图与 Git 提交 |
+| 前端页面/样式修改 | `micro`（`engineering`） | 授权项目文件 | 仅在命中前端关键词时追加 `references/frontend.md` |
+
+## 4. 参考文件可用性
+
+当前已交付并可直接加载：
+
+- [核心流程约定](core.md)：任务边界、项目识别、状态恢复、证据与验证。
+- 本文件：意图路由、加载边界与平台分发约定。
+- `../scripts/scan.py`、`../scripts/check.py`、`../scripts/route.py`：只读识别、恢复与路由脚本。
+
+后续阶段交付、当前尚未可用的参考（出现在路由结果 `unavailable_references` 中时必须明确告知未交付，不得假装已执行）：
+
+| 参考 | 用途 | 计划阶段 |
+| --- | --- | --- |
+| `references/product.md`、`references/design.md`、`assets/PRD.md`、`assets/PLAN.md` | 需求、交互与技术方案 | Phase 3 |
+| `references/delivery.md`、`references/review.md`、`references/refactoring.md` | 研发测试、审查消项、瘦身与重构 | Phase 4 |
+| `references/performance.md`、`assets/PERF_REPORT.md` | 工作流与产品性能实测 | Phase 5 |
+| `references/release.md`、`references/maintenance.md`、`assets/RELEASE.md`、`assets/POSTMORTEM.md` | 发布准备、故障与反馈维护 | Phase 6 |
+| `references/frontend.md` | 前端界面状态、可访问性与视觉回归，仅在任务涉及前端时加载 | 后续阶段 |
+
+## 5. 加载边界
+
+- 后端或非界面任务不加载 `references/frontend.md`；只有用户消息涉及前端、页面、样式、React、Vue 等界面关键词时才追加该参考。
+- 瘦身审计中置信度为 Suspected 的文件只出现在报告里，`deletes` 恒为空，未经人工确认不得自动删除；排查前须核对反射、依赖注入、动态路由、SPI 与配置映射。
+- 路由本身只读；任何写入必须落在 `allowed_writes` 或 `write_scope` 允许的范围内，并停在 `stop_position`。
+- 缺少运行时、未知工具链或没有 Git 时，按 [核心流程约定](core.md) 报告状态与证据缺口，不捏造命令执行或提交记录。
+
+## 6. 同源分发与平台适配
+
+- 源文件只维护 `skills/product-lifecycle/` 一份。打包工具 `tools/package_skill.py` 只复制运行必需文件（忽略 `__pycache__`、`.pyc`）。
+- 项目级安装位置：Codex 为 `.agents/skills/product-lifecycle/`，Claude Code 为 `.claude/skills/product-lifecycle/`，两端内容散列一致。
+- 分发前先 `preview` 查看差异；目标目录存在被用户修改的文件或额外文件时拒绝覆盖（非零退出且不写入）；内容一致时报告 `up_to_date`。
+- 回退时只删除与当前分发包内容一致的文件，保留用户修改过的文件与额外文件。
+- 显式调用分别为 `$product-lifecycle` 与 `/product-lifecycle`；默认不修改全局配置，不增加插件依赖。

@@ -203,13 +203,14 @@
   - **准出标准** V3。AC-4、AC-5 通过，五种技术栈、混合项目及无 Git 场景有可复核结果，正常、边界与异常分支均有断言。
   - **交接** `scan.py` 只读识别五类配置与候选命令，缺运行时/未知工具链/无 Git 状态明确且零脚本执行；`check.py` 解析唯一活跃蓝图、比对勾选与提交并阻断双蓝图/提交不一致/工作区冲突，`core.md` 固化边界与验证约定。2 项验收测试已激活并通过（20 项测试中 9 通过、11 项待激活）。下一步在 Phase 2 实现统一入口与双平台适配，激活 AC-1、AC-8。
 
-- [ ] **Phase 2 · 统一入口与平台适配（串行）**
+- [x] **Phase 2 · 统一入口与平台适配（串行）**
   - **前置依赖** Phase 1。
   - **输入** 项目识别结果、旧场景映射、平台级安装样本。
-  - **输出** `skills/product-lifecycle/SKILL.md`、`references/routing.md`、`tools/package_skill.py`、`tests/test_entry.py`。
+  - **输出** `skills/product-lifecycle/SKILL.md`、`references/routing.md`、`scripts/route.py`、`tools/package_skill.py`、`tests/test_entry.py`。
   - **核心变更** 同源分发、加载边界、显式调用、旧口令辨识和安装冲突检查。未交付流程明确标注不可用，不输出虚假成功。
   - **待激活验收测试** `tests/test_entry.py::test_ac01`、`tests/test_entry.py::test_ac08`。
   - **准出标准** V3。AC-1、AC-8 通过，两份隔离样本可独立解析，14 个老场景和专项请求均有可验证的路由结果，已有用户文件不被覆盖。
+  - **交接** `package_skill.py` 支持 Codex/Claude 双平台同源隔离安装、差异预览、冲突拒写与保留用户改动的回滚；`SKILL.md`、`routing.md`、`route.py` 固化 14 个旧场景与专项请求路由、歧义澄清、后端不加载前端规则及未交付参考的不可用标注。2 项验收测试已激活并通过（24 项测试中 15 通过、9 项待激活）。下一步在 Phase 3 实现需求、交互与技术方案，激活 AC-2、AC-3。
 
 - [ ] **Phase 3 · 需求、交互与技术方案（串行）**
   - **前置依赖** Phase 2。
