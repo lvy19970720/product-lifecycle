@@ -291,12 +291,12 @@ def _check_commands(required, results):
             _add(problems, f"command_blocked:{name}")
         elif status in FAILED_STATUSES or status != "passed":
             _add(problems, f"command_failed:{name}")
-        elif exit_code is not None and not isinstance(exit_code, int):
+        elif not isinstance(exit_code, int) or isinstance(exit_code, bool):
             _add(problems, f"invalid_exit_code:{name}")
-        elif isinstance(exit_code, int) and exit_code != 0:
+        elif exit_code != 0:
             _add(problems, f"command_failed:{name}")
         scope = item.get("scope")
-        if scope is not None and scope != expected_scope:
+        if scope != expected_scope:
             _add(problems, f"command_scope_mismatch:{name}")
     return problems, [{"name": name, "scope": scope} for name, scope in required]
 

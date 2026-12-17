@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 PLAN_FILES = ("docs/ITERATION_PLAN.md", "docs/REFACTOR_PLAN.md")
-PHASE_HEADING = re.compile(r"(?m)^- \[([ xX])\] \*\*Phase (\d+) · [^\n]*\n")
-DEPENDENCY_LINE = re.compile(r"\*\*前置依赖\*\*\s*([^\n]*)")
+PHASE_HEADING = re.compile(r"(?m)^- \[([ xX])\] \*{0,2}Phase\s+(\d+)\b[^\n]*$")
+DEPENDENCY_LINE = re.compile(r"(?:\*\*前置依赖\*\*|前置依赖)\s*[:：]?\s*([^\n]*)")
 COMMIT_PHASE = re.compile(r"\bphase[-_ ]?(\d+)\b", re.IGNORECASE)
 
 
@@ -80,29 +80,38 @@ def next_resumable_phase(phases, completed):
 
 def check_project(root):
     root = root.resolve()
+    existing_plans = [
+        relative for relative in PLAN_FILES if (root / relative).is_file()
+    ]
     plans_found = []
     parsed = {}
-    for relative in PLAN_FILES:
+    unparseable = []
+    for relative in existing_plans:
         path = root / relative
-        if not path.is_file():
-            continue
         phases = parse_plan(path.read_text(encoding="utf-8", errors="replace"))
         if phases:
             plans_found.append(relative)
             parsed[relative] = phases
+        else:
+            unparseable.append(relative)
 
     blockers = []
     details = {}
     git_present = (root / ".git").exists()
 
-    if not plans_found:
+    if not existing_plans:
         blockers.append("missing_plan")
         details["missing_plan"] = {"searched": list(PLAN_FILES)}
-    elif len(plans_found) > 1:
+    elif len(existing_plans) > 1:
         blockers.append("multiple_active_plans")
-        details["multiple_active_plans"] = {"plans": plans_found}
+        details["multiple_active_plans"] = {"plans": existing_plans}
+    elif not plans_found:
+        blockers.append("invalid_plan_format")
+        details["invalid_plan_format"] = {"plans": unparseable}
 
-    active_plan = plans_found[0] if len(plans_found) == 1 else None
+    active_plan = (
+        plans_found[0] if len(existing_plans) == 1 and len(plans_found) == 1 else None
+    )
     phases = parsed[active_plan] if active_plan else {}
     completed = sorted(number for number, phase in phases.items() if phase["checked"])
 

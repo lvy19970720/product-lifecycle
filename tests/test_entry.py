@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -282,11 +283,78 @@ class EntryTests(AcceptanceCase):
             self.assertNotIn("references/core.md", snapshot(target))
             self.assertNotIn("scripts/route.py", snapshot(target))
 
+    def make_directory_link(self, link, target):
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if os.name == "nt":
+            result = subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+            )
+            if result.returncode != 0:
+                self.fail(
+                    f"Could not create junction for isolation test: {result.stderr}"
+                )
+        else:
+            os.symlink(target, link, target_is_directory=True)
+
+    def test_install_rejects_target_escaping_project_via_link(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            project = root / "project"
+            project.mkdir()
+            outside = root / "outside"
+            outside.mkdir()
+            self.make_directory_link(project / ".agents", outside)
+
+            result = self.install("codex", project)
+            self.assertNotEqual(result.returncode, 0)
+            observed = json.loads(result.stdout)
+            self.assertEqual(observed["status"], "invalid_target")
+            self.assertEqual(list(outside.iterdir()), [])
+
+            target = outside / "skills" / "product-lifecycle"
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("keep\n", encoding="utf-8")
+            rollback = self.install("codex", project, action="uninstall")
+            self.assertNotEqual(rollback.returncode, 0)
+            self.assertTrue((target / "SKILL.md").is_file())
+
     def test_frontend_reference_loads_only_for_frontend_tasks(self):
         frontend = self.route("修改 React 页面的样式与交互")
         backend = self.route("后端服务调整接口参数并补充测试")
         self.assertIn("references/frontend.md", frontend["references"])
         self.assertNotIn("references/frontend.md", backend["references"])
+
+    def test_approved_plan_routes_to_test_delivery(self):
+        route = self.route("方案通过，做到提测。")
+        self.assertFalse(route["needs_clarification"])
+        self.assertEqual(route["mode"], "deliver")
+        self.assertEqual(
+            route["stop_position"], "stop_at_test_delivery_with_manual_checklist"
+        )
+        self.assertIn("references/delivery.md", route["references"])
+        self.assertEqual(route["write_scope"], "authorized_project_files")
+
+    def test_delivery_phrase_does_not_override_readonly_or_specialist_intents(self):
+        cases = {
+            "方案通过后只做只读代码审查": ("review", "audit_report"),
+            "方案通过，准备上线": ("release_prepare", "release_report"),
+            "方案通过，先做性能优化": ("micro", "authorized_project_files"),
+        }
+        for prompt, (expected_mode, expected_scope) in cases.items():
+            with self.subTest(prompt=prompt):
+                route = self.route(prompt)
+                self.assertFalse(route["needs_clarification"])
+                self.assertEqual(route["mode"], expected_mode)
+                self.assertEqual(route["write_scope"], expected_scope)
+                self.assertNotEqual(
+                    route["stop_position"],
+                    "stop_at_test_delivery_with_manual_checklist",
+                )
 
     def test_ambiguous_legacy_mode_letter_requires_clarification(self):
         for prompt in ("A", "按手册 C 执行", "帮我处理一下"):

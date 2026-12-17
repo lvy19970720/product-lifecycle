@@ -465,6 +465,31 @@ class DeliveryTests(AcceptanceCase):
             "verification_commands_missing", json.loads(no_results.stdout)["problems"]
         )
 
+    def test_classify_rejects_missing_exit_code_and_scope(self):
+        internal = [{"path": "src/ui/button.css", "kind": "style"}]
+        no_exit = passing_results("V1")
+        del no_exit["commands"][0]["exit_code"]
+        bool_exit = passing_results("V1")
+        bool_exit["commands"][0]["exit_code"] = True
+        no_scope = passing_results("V1")
+        del no_scope["commands"][0]["scope"]
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            cases = {
+                name: self.classify_case(root, name, internal, results)
+                for name, results in (
+                    ("no_exit", no_exit),
+                    ("bool_exit", bool_exit),
+                    ("no_scope", no_scope),
+                )
+            }
+        for name, observed in cases.items():
+            with self.subTest(case=name):
+                self.assertFalse(observed["passes"])
+        self.assertIn("invalid_exit_code:build", cases["no_exit"]["problems"])
+        self.assertIn("invalid_exit_code:build", cases["bool_exit"]["problems"])
+        self.assertIn("command_scope_mismatch:build", cases["no_scope"]["problems"])
+
     def test_classify_cli_rejects_missing_malformed_and_empty_changes(self):
         with TemporaryDirectory() as work:
             root = Path(work)

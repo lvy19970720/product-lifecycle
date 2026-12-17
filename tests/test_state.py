@@ -199,3 +199,43 @@ class StateTests(AcceptanceCase):
                 self.assertFalse(run["can_write"])
                 self.assertTrue(run["before"])
                 self.assertEqual(run["after"], run["before"])
+
+    def test_check_handles_unparseable_dual_plans_and_colon_headings(self):
+        colon_plan = (
+            "# Fixture plan\n\n"
+            "- [x] **Phase 0：基线**\n"
+            "  - **前置依赖**：无。\n"
+            "- [ ] **Phase 1: 交付**\n"
+            "  - **前置依赖**：Phase 0。\n"
+            "- [ ] Phase 2 · 验收\n"
+            "  - **前置依赖** Phase 1。\n"
+        )
+        with TemporaryDirectory() as work:
+            root = Path(work)
+
+            two_plans = root / "two_plans_unparseable"
+            docs = two_plans / "docs"
+            docs.mkdir(parents=True)
+            (docs / "ITERATION_PLAN.md").write_text(RESUME_PLAN, encoding="utf-8")
+            (docs / "REFACTOR_PLAN.md").write_text("# Draft only\n", encoding="utf-8")
+            dual = self.run_script(CHECK, two_plans)
+
+            single_invalid = root / "single_invalid"
+            (single_invalid / "docs").mkdir(parents=True)
+            (single_invalid / "docs/ITERATION_PLAN.md").write_text(
+                "# Draft only\n", encoding="utf-8"
+            )
+            invalid = self.run_script(CHECK, single_invalid)
+
+            colon = root / "colon"
+            write_files(colon, {"docs/ITERATION_PLAN.md": colon_plan})
+            colon_run = self.run_script(CHECK, colon)
+
+        self.assertIn("multiple_active_plans", dual["blockers"])
+        self.assertFalse(dual["can_write"])
+        self.assertIn("invalid_plan_format", invalid["blockers"])
+        self.assertFalse(invalid["can_write"])
+        self.assertEqual(colon_run["blockers"], [])
+        self.assertEqual(colon_run["completed_phases"], [0])
+        self.assertEqual(colon_run["next_phase"], 1)
+        self.assertEqual(colon_run["active_plan"], "docs/ITERATION_PLAN.md")

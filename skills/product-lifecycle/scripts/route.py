@@ -105,6 +105,16 @@ RULES = (
         stop_position="await_production_authorization",
     ),
     rule(
+        "deliver_to_test",
+        None,
+        "product_iteration",
+        "deliver",
+        ("做到提测", "进入提测", "交付到提测", "实现到提测"),
+        references=("references/design.md", "references/delivery.md"),
+        write_scope="authorized_project_files",
+        stop_position="stop_at_test_delivery_with_manual_checklist",
+    ),
+    rule(
         "resume",
         None,
         "resume",

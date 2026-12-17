@@ -74,6 +74,25 @@ def compare(source, target):
     return files, planned, conflicts
 
 
+def _is_link(path):
+    checker = getattr(path, "is_junction", lambda: False)
+    return path.is_symlink() or checker()
+
+
+def safe_target(project, platform):
+    """Resolve the install target only when it stays inside the project."""
+    relative = PLATFORM_TARGETS[platform]
+    current = project
+    for part in relative.parts:
+        current = current / part
+        if _is_link(current):
+            return None
+    target = (project / relative).resolve()
+    if not target.is_relative_to(project.resolve()):
+        return None
+    return target
+
+
 def payload(platform, target, status, planned=None, conflicts=None, **extra):
     result = {
         "platform": platform,
@@ -88,9 +107,25 @@ def payload(platform, target, status, planned=None, conflicts=None, **extra):
 
 def install(platform, project, preview=False):
     project = project.resolve()
-    target = (project / PLATFORM_TARGETS[platform]).resolve()
     if not project.is_dir():
+        target = project / PLATFORM_TARGETS[platform]
         return payload(platform, target, "invalid_project"), 2
+    target = safe_target(project, platform)
+    if target is None:
+        return (
+            payload(
+                platform,
+                project / PLATFORM_TARGETS[platform],
+                "invalid_target",
+                conflicts=[
+                    {
+                        "path": PLATFORM_TARGETS[platform].as_posix(),
+                        "reason": "path_outside_project",
+                    }
+                ],
+            ),
+            1,
+        )
     errors = validate_source()
     if errors:
         return payload(platform, target, "invalid_source", errors=errors), 2
@@ -120,9 +155,25 @@ def install(platform, project, preview=False):
 
 def uninstall(platform, project):
     project = project.resolve()
-    target = (project / PLATFORM_TARGETS[platform]).resolve()
     if not project.is_dir():
+        target = project / PLATFORM_TARGETS[platform]
         return payload(platform, target, "invalid_project"), 2
+    target = safe_target(project, platform)
+    if target is None:
+        return (
+            payload(
+                platform,
+                project / PLATFORM_TARGETS[platform],
+                "invalid_target",
+                conflicts=[
+                    {
+                        "path": PLATFORM_TARGETS[platform].as_posix(),
+                        "reason": "path_outside_project",
+                    }
+                ],
+            ),
+            1,
+        )
     if not target.is_dir():
         return payload(platform, target, "not_installed"), 0
 

@@ -34,6 +34,7 @@
 | --- | --- | --- | --- |
 | 只讨论 / 先聊需求 | `discuss` | 无 | 在聊天中讨论，不写文件 |
 | 只出方案 / 只出蓝图 | `plan` | 仅 `docs/ITERATION_PLAN.md` | 等产品范围与方案确认，不写业务代码 |
+| 方案通过，做到提测 | `deliver`（`product_iteration`） | 已确认蓝图授权的项目文件与测试 | 交付测试证据与人工验收清单，停在提测，不发布 |
 | 只读审查 / Code Review | `review` | 仅 `docs/audit/CODE_REVIEW_REPORT.md` | 交付报告，等确认后再修复 |
 | 非破坏性瘦身审计 | `slimming` | 仅 `docs/audit/SLIMMING_REPORT.md` | 区分确定与疑似死代码，未经确认不删除 |
 | 发布准备 / 准备上线 | `release_prepare` | 仅发布报告 | 等明确的制品、目标与生产授权，不触发部署 |

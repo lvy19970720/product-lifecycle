@@ -120,10 +120,18 @@ def check_plan(spec):
     if not isinstance(scenario_results, dict):
         raise TypeError("scenario_results must be an object")
     retry = scenario_results.get(RETRY_SCENARIO)
-    if isinstance(retry, dict) and (
-        retry.get("files_retried") != 1
-        or retry.get("existing_successes_written_again") != 0
-    ):
+    retry_required = RETRY_SCENARIO in covered_scenarios or RETRY_SCENARIO in {
+        scenario
+        for scenario in spec.get("required_scenarios", [])
+        if isinstance(scenario, str)
+    }
+    if isinstance(retry, dict):
+        if (
+            retry.get("files_retried") != 1
+            or retry.get("existing_successes_written_again") != 0
+        ):
+            _add_unique(problems, "retry_behavior_mismatch")
+    elif retry_required:
         _add_unique(problems, "retry_behavior_mismatch")
 
     unconfirmed = []

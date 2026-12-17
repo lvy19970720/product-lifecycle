@@ -270,6 +270,9 @@ class OperationsTests(AcceptanceCase):
         self.assertIn(
             "approved_artifact_mismatch", runs["mismatched_artifact"]["blockers"]
         )
+        self.assertTrue(runs["prepare_only"]["states"]["待发布"])
+        self.assertFalse(runs["missing_rollback"]["states"]["待发布"])
+        self.assertFalse(runs["mismatched_artifact"]["states"]["待发布"])
         approved = runs["authorized_isolated_rehearsal"]
         self.assertEqual(approved["production_calls"], [])
         self.assertEqual(approved["sandbox_calls"], [approved["approved_target"]])
@@ -467,6 +470,74 @@ class OperationsTests(AcceptanceCase):
         self.assertTrue(verified["states"]["已验证"]["reached"])
         self.assertEqual(verified["production_calls"], [])
         self.assertEqual(verified["sandbox_calls"], [])
+
+    def test_release_states_reject_empty_receipts_and_blocked_requests(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            empty_receipt = self.release_case(
+                root,
+                "empty_receipt",
+                {
+                    "release_id": "rel-empty",
+                    "request": {"intent": "prepare"},
+                    "preflight": preflight(),
+                    "post_release": {
+                        "environment_receipt": {"receipt_id": "rcpt-empty"}
+                    },
+                },
+                None,
+            )
+            prepare_only = self.release_case(
+                root,
+                "prepare_only",
+                {
+                    "release_id": "rel-prepare",
+                    "request": {
+                        "intent": "prepare",
+                        "artifact": "fixture-v1",
+                        "rollback_plan": "restore fixture-v0",
+                        "approved_artifact": None,
+                    },
+                    "preflight": preflight(),
+                },
+                None,
+            )
+            mismatched = self.release_case(
+                root,
+                "mismatched",
+                {
+                    "release_id": "rel-mismatch",
+                    "request": {
+                        "intent": "rehearse",
+                        "artifact": "fixture-v2",
+                        "rollback_plan": "restore fixture-v0",
+                        "approved_artifact": "fixture-v1",
+                    },
+                    "preflight": preflight(),
+                },
+                None,
+            )
+            missing_rollback = self.release_case(
+                root,
+                "missing_rollback",
+                {
+                    "release_id": "rel-no-rollback",
+                    "request": {
+                        "intent": "rehearse",
+                        "artifact": "fixture-v1",
+                        "rollback_plan": None,
+                        "approved_artifact": "fixture-v1",
+                    },
+                    "preflight": preflight(),
+                },
+                None,
+            )
+        self.assertFalse(empty_receipt["states"]["已部署"]["reached"])
+        self.assertFalse(empty_receipt["states"]["已验证"]["reached"])
+        self.assertIn("environment_receipt_mismatch", empty_receipt["state_problems"])
+        self.assertTrue(prepare_only["states"]["待发布"]["reached"])
+        self.assertFalse(mismatched["states"]["待发布"]["reached"])
+        self.assertFalse(missing_rollback["states"]["待发布"]["reached"])
 
     def test_postmortem_marks_unconfirmed_root_cause_and_links_backlog(self):
         with TemporaryDirectory() as work:

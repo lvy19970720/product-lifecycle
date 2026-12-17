@@ -177,6 +177,8 @@ def assess_release(payload, stub=None):
     if receipt is not None:
         if (
             isinstance(receipt, dict)
+            and bool(artifact)
+            and bool(target)
             and _clean(receipt.get("receipt_id"))
             and _clean(receipt.get("artifact")) == artifact
             and _clean(receipt.get("target")) == target
@@ -199,6 +201,13 @@ def assess_release(payload, stub=None):
     ready_for_test = checks["requirements_traced"] and bool(test_evidence)
     deployed = receipt_valid
     verified = receipt_valid and observation_present
+    waiting_for_authorization = {
+        "missing_authorization",
+        "production_intent_requires_separate_authorization",
+    }
+    publish_blockers = [
+        blocker for blocker in blockers if blocker not in waiting_for_authorization
+    ]
     states = {
         "可提测": {
             "reached": ready_for_test,
@@ -209,10 +218,15 @@ def assess_release(payload, stub=None):
             "evidence": list(acceptance_evidence),
         },
         "待发布": {
-            "reached": not gaps and not deployed,
-            "evidence": ["preflight checks passed"]
-            if not gaps
-            else [f"preflight gaps: {', '.join(gaps)}"],
+            "reached": not gaps and not publish_blockers and not deployed,
+            "evidence": (
+                ["preflight checks passed"]
+                if not gaps
+                else [f"preflight gaps: {', '.join(gaps)}"]
+            )
+            + (
+                [f"blockers: {', '.join(publish_blockers)}"] if publish_blockers else []
+            ),
         },
         "已部署": {
             "reached": deployed,

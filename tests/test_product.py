@@ -310,6 +310,23 @@ class ProductTests(AcceptanceCase):
         self.assertFalse(observed["passes"])
         self.assertIn("retry_behavior_mismatch", observed["problems"])
 
+    def test_check_plan_requires_retry_scenario_results(self):
+        missing_key = copy.deepcopy(BATCH_UPLOAD_SPEC)
+        missing_key.pop("scenario_results")
+        none_value = copy.deepcopy(BATCH_UPLOAD_SPEC)
+        none_value["scenario_results"]["retry_one_failed_file"] = None
+        string_value = copy.deepcopy(BATCH_UPLOAD_SPEC)
+        string_value["scenario_results"]["retry_one_failed_file"] = "passed"
+        for name, spec in (
+            ("missing_key", missing_key),
+            ("none_value", none_value),
+            ("string_value", string_value),
+        ):
+            with self.subTest(case=name):
+                observed = self.check_plan_result(spec)
+                self.assertFalse(observed["passes"])
+                self.assertIn("retry_behavior_mismatch", observed["problems"])
+
     def test_guard_write_blocks_traversal_and_removals(self):
         observed = self.guard_result(
             {
