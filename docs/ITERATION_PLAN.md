@@ -248,13 +248,14 @@
   - **准出标准** V3。AC-11、AC-12 通过，所有生产副作用为零，授权不匹配时替身调用数为零，维护反馈可追溯到下一轮待办。
   - **交接** `operations.py` 提供 `release`（发布前检查、授权与制品/目标匹配、隔离演练本地替身与重复续推幂等、生产调用恒为零、五阶段状态受环境回执与观察数据约束）、`intake`（串联版本、症状、处置证据、回归测试与待办，证据不足不确认根因，按版本/场景/影响/症状去重并回流待办与 BACKLOG.md）与 `postmortem`（模板渲染并标注未确认假设）；`release.md`、`maintenance.md`、`RELEASE.md`、`POSTMORTEM.md` 固化发布与维护流程，路由与 `SKILL.md` 已移除发布/维护参考的未交付标注。2 项验收测试已激活并通过（42 项测试中 41 通过、1 项待激活）。下一步在 Phase 7 完成双端验收、审查与归档，激活 AC-13。
 
-- [ ] **Phase 7 · 双端验收、审查与归档（串行）**
+- [x] **Phase 7 · 双端验收、审查与归档（串行）**
   - **前置依赖** Phase 6。
   - **输入** 完整分发样本、双端可用环境、全部验收证据和人工验收清单。
   - **输出** `tests/test_handoff.py`、`docs/audit/CODE_REVIEW_REPORT.md`、双端演练证据、必要的 `docs/BACKLOG.md`、归档目录及本仓库工程规范更新。
   - **核心变更** 实测两端双向接续。跑通批量上传全例与三条短路径，执行只读审查，经确认消项并复验。使用者确认 §1.4 人工事项后归档蓝图与本轮报告。
   - **待激活验收测试** `tests/test_handoff.py::test_ac13`。
   - **准出标准** V3。AC-1 至 AC-13 全部通过，本轮 0 Pending、0 Skip，确认级 P0/P1 清零，双端真实调用有记录，人工验收已完成。缺少一端实测时保留未完成状态。归档至 `docs/archive/YYYY-MM-DD-product-lifecycle-v3/`，不自动推送或发布。
+  - **交接** 真实 Codex → Claude Code → Codex 接续演练通过（`tests/handoff_drill.py`，证据 `tests/.evidence/ac13.json`）；需求 ID、下一步、未决项、验收状态与发布调用数跨端一致，`deployment_calls` 为空，已完成 `plan`/`implement`/`test`/`release_prepare` 不重复执行；批量上传全例与三条短路径随全量测试复验。只读审查确认 1 个 P0、7 个 P1 已修复并记录于 `docs/audit/CODE_REVIEW_REPORT.md`（`FIXED @ 9460ee6`），CR-09~CR-14 转入 `docs/BACKLOG.md`；§1.4 四项人工验收项已由用户确认。V3：49 项测试全部通过（0 Pending、0 Skip），编译、Lint、格式与结构校验通过。归档快照位于 `docs/archive/2026-12-17-product-lifecycle-v3/`；仅本地提交，不推送或发布。
 
 ## 5. 变更与熔断记录
 
@@ -268,3 +269,7 @@
 | 2026-12-17 | Phase 4 | 确认 | 用户指令推进 Phase 4，激活 AC-6、AC-7 |
 | 2026-12-17 | Phase 5 | 确认 | 用户指令推进 Phase 5，激活 AC-9、AC-10 |
 | 2026-12-17 | Phase 6 | 确认 | 用户指令推进 Phase 6，激活 AC-11、AC-12 |
+| 2026-12-17 | Phase 7 | 确认 | 用户指令推进 Phase 7，激活 AC-13 |
+| 2026-12-17 | Phase 7 | CR修复 | 收尾审查登记 CR-01~CR-08（1 个 P0、7 个 P1）：路由优先级与越权写入、发布回执/待发布状态、需求重试校验、验证命令门禁、双蓝图与旧标题兼容、安装路径逃逸；确认后修复并补防回归测试，CR-09~CR-13（P2）转入 `docs/BACKLOG.md` |
+| 2026-12-17 | Phase 7 | CR修复 | CR-01~CR-08 修复与回归测试提交 `9460ee6`，V3 全量复验通过；CR-09~CR-14（P2）沉淀至 `docs/BACKLOG.md` |
+| 2026-12-17 | Phase 7 | 验收 | 用户确认 §1.4 四项人工验收项（产品验收、技术方案、性能口径、授权边界）；归档蓝图与审查、性能报告至 `docs/archive/2026-12-17-product-lifecycle-v3/` |
