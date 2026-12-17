@@ -13,6 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills" / "product-lifecycle"
 
 
+def _is_link(path):
+    checker = getattr(path, "is_junction", None)
+    return path.is_symlink() or (bool(checker()) if callable(checker) else False)
+
+
 def validate_package(skill):
     entry = skill / "SKILL.md"
     if not entry.is_file():
@@ -47,7 +52,7 @@ def validate_package(skill):
     package_root = skill.resolve()
     for path in sorted(skill.rglob("*")):
         relative = path.relative_to(skill).as_posix()
-        if path.is_symlink() or path.is_junction():
+        if _is_link(path):
             errors.append(f"Package contains a link to a filesystem entry: {relative}")
         elif path.suffix.lower() == ".md" and path.is_file():
             errors.extend(validate_links(path, package_root))

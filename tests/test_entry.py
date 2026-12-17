@@ -323,6 +323,63 @@ class EntryTests(AcceptanceCase):
             self.assertNotEqual(rollback.returncode, 0)
             self.assertTrue((target / "SKILL.md").is_file())
 
+    def test_install_reports_type_conflict_without_partial_write(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            project = root / "project"
+            target = project / ".agents/skills/product-lifecycle"
+            (target / "SKILL.md").mkdir(parents=True)
+            before = snapshot(project)
+            result = self.install("codex", project)
+            after = snapshot(project)
+            preview = self.install("codex", project, action="preview")
+
+            parent_project = root / "parent-conflict"
+            parent_target = parent_project / ".claude/skills/product-lifecycle"
+            parent_target.mkdir(parents=True)
+            (parent_target / "scripts").write_text(
+                "not a directory\n", encoding="utf-8"
+            )
+            parent_before = snapshot(parent_project)
+            parent_result = self.install("claude", parent_project)
+            parent_after = snapshot(parent_project)
+        self.assertNotEqual(result.returncode, 0)
+        observed = json.loads(result.stdout)
+        self.assertEqual(observed["status"], "conflict")
+        self.assertTrue(
+            any(
+                item["path"] == "SKILL.md" and item["reason"] == "type_conflict"
+                for item in observed["conflicts"]
+            )
+        )
+        self.assertEqual(after, before)
+        preview_observed = json.loads(preview.stdout)
+        self.assertEqual(preview_observed["status"], "preview_conflict")
+        self.assertFalse(
+            any(item["path"] == "SKILL.md" for item in preview_observed["planned"])
+        )
+        self.assertNotEqual(parent_result.returncode, 0)
+        parent_observed = json.loads(parent_result.stdout)
+        self.assertEqual(parent_observed["status"], "conflict")
+        self.assertTrue(
+            any(
+                item["path"].startswith("scripts/")
+                and item["reason"] == "type_conflict"
+                for item in parent_observed["conflicts"]
+            )
+        )
+        self.assertEqual(parent_after, parent_before)
+
+    def test_validate_package_works_without_path_is_junction(self):
+        original = getattr(Path, "is_junction", None)
+        if original is None:
+            self.skipTest("Path.is_junction is unavailable on this Python version")
+        try:
+            Path.is_junction = None
+            self.assertEqual(validate_package(SKILL), [])
+        finally:
+            Path.is_junction = original
+
     def test_frontend_reference_loads_only_for_frontend_tasks(self):
         frontend = self.route("修改 React 页面的样式与交互")
         backend = self.route("后端服务调整接口参数并补充测试")

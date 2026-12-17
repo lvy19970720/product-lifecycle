@@ -61,9 +61,11 @@ def _normalize_effect(effect):
     return json.dumps(effect, ensure_ascii=False, sort_keys=True)
 
 
-def _render_gantt(events, total):
+def _render_gantt(events, total, origin=None):
     if not events or total is None or total <= 0:
         return "（无法生成甘特图：时间轴不完整或总耗时不大于 0）"
+    if origin is None:
+        origin = min(event["start"] for event in events)
     lines = [
         (
             f"时间轴（起点为 0s，总耗时 {_clean_number(total)}s；"
@@ -76,15 +78,17 @@ def _render_gantt(events, total):
     for event in sorted(
         events, key=lambda item: (item["start"], item["end"], item["name"])
     ):
-        left = max(0, min(GANTT_WIDTH, round(event["start"] / total * GANTT_WIDTH)))
-        right = max(0, min(GANTT_WIDTH, round(event["end"] / total * GANTT_WIDTH)))
+        start = event["start"] - origin
+        end = event["end"] - origin
+        left = max(0, min(GANTT_WIDTH, round(start / total * GANTT_WIDTH)))
+        right = max(0, min(GANTT_WIDTH, round(end / total * GANTT_WIDTH)))
         if right <= left:
             right = min(GANTT_WIDTH, left + 1)
         fill = "░" if event["kind"] in WAIT_KINDS else "█"
         bar = "·" * left + fill * (right - left) + "·" * (GANTT_WIDTH - right)
         lines.append(
-            f"| {event['name']} | {_clean_number(event['start'])}–"
-            f"{_clean_number(event['end'])}s | {event['kind']} | `{bar}` |"
+            f"| {event['name']} | {_clean_number(start)}–"
+            f"{_clean_number(end)}s | {event['kind']} | `{bar}` |"
         )
     return "\n".join(lines)
 
@@ -226,7 +230,7 @@ def analyze_timeline(sample, contract=None):
                 else:
                     merged.append([start, end])
             wait_seconds = _clean_number(sum(end - start for start, end in merged))
-        gantt = _render_gantt(normalized, finish - origin)
+        gantt = _render_gantt(normalized, finish - origin, origin)
 
     return {
         "valid": valid,
@@ -517,7 +521,11 @@ def compare_datasets(payload):
         if not _is_number(threshold) or threshold < 0:
             _add(rejection_reasons, "invalid_min_improvement_percent")
             threshold = 0
-        if improvement_percent is None or improvement_percent <= threshold:
+        if (
+            improvement_percent is None
+            or improvement_percent <= 0
+            or improvement_percent < threshold
+        ):
             _add(rejection_reasons, "no_improvement")
 
     optimization_accepted = comparison_valid and not rejection_reasons
@@ -553,10 +561,21 @@ def _contract_table(contract):
     return "\n".join(lines)
 
 
-def _timeline_section(timeline):
+def _merge_contracts(*contracts):
+    merged = {}
+    for contract in contracts:
+        if isinstance(contract, dict):
+            merged.update(contract)
+    for contract in contracts:
+        if isinstance(contract, dict) and contract.get("prepared_before_start") is True:
+            merged["prepared_before_start"] = True
+    return merged
+
+
+def _timeline_section(timeline, contract=None):
     if not timeline or not timeline.get("events"):
         return "（未提供时间轴样本）"
-    analysis = analyze_timeline(timeline, timeline.get("measurement_contract"))
+    analysis = analyze_timeline(timeline, contract)
     source_ids = timeline.get("source_event_ids") or [
         event.get("id")
         for event in timeline.get("events", [])
@@ -741,11 +760,13 @@ def _render_report(template, payload):
             else None
         )
 
+    timeline_contract = _merge_contracts(
+        payload.get("measurement_contract"),
+        timeline.get("measurement_contract") if isinstance(timeline, dict) else None,
+    )
     timeline_analysis = None
     if timeline is not None:
-        timeline_analysis = analyze_timeline(
-            timeline, timeline.get("measurement_contract")
-        )
+        timeline_analysis = analyze_timeline(timeline, timeline_contract)
         timeline_analysis["events"] = timeline.get("events", [])
         timeline_analysis["source_event_ids"] = [
             event.get("id")
@@ -783,7 +804,7 @@ def _render_report(template, payload):
         "{{contract_table}}": _contract_table(contract),
         "{{conclusion}}": _conclusion(comparison, timeline_analysis),
         "{{raw_evidence}}": "\n".join(raw_lines),
-        "{{timeline_section}}": _timeline_section(timeline),
+        "{{timeline_section}}": _timeline_section(timeline, timeline_contract),
         "{{comparison_section}}": _comparison_section(comparison),
         "{{failures_section}}": _failures_section(comparison),
         "{{limitations}}": "\n".join(f"- {item}" for item in limitations),

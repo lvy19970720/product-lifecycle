@@ -539,6 +539,64 @@ class OperationsTests(AcceptanceCase):
         self.assertFalse(mismatched["states"]["待发布"]["reached"])
         self.assertFalse(missing_rollback["states"]["待发布"]["reached"])
 
+    def test_release_blocks_rollback_data_fix_and_unapproved_target(self):
+        base_request = {
+            "artifact": "fixture-v1",
+            "rollback_plan": "restore fixture-v0",
+            "approved_artifact": "fixture-v1",
+            "target": "sandbox://fixture-v1",
+            "approved_target": "sandbox://fixture-v1",
+        }
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            results = {}
+            for intent in ("rollback", "data_fix"):
+                stub = root / f"{intent}-stub.json"
+                results[intent] = self.release_case(
+                    root,
+                    intent,
+                    {
+                        "release_id": f"rel-{intent}",
+                        "request": {**base_request, "intent": intent},
+                        "preflight": preflight(),
+                    },
+                    stub,
+                )
+                results[f"{intent}_stub_calls"] = self.stub_calls(stub)
+            target_stub = root / "unapproved-target-stub.json"
+            unapproved = self.release_case(
+                root,
+                "unapproved_target",
+                {
+                    "release_id": "rel-unapproved-target",
+                    "request": {
+                        **base_request,
+                        "intent": "rehearse",
+                        "approved_target": "sandbox://fixture-other",
+                    },
+                    "preflight": preflight(),
+                },
+                target_stub,
+            )
+            unapproved_stub_calls = self.stub_calls(target_stub)
+        for intent in ("rollback", "data_fix"):
+            with self.subTest(intent=intent):
+                result = results[intent]
+                self.assertEqual(result["status"], "blocked")
+                self.assertIn(
+                    "production_intent_requires_separate_authorization",
+                    result["blockers"],
+                )
+                self.assertTrue(result["authorization"]["production_intent"])
+                self.assertEqual(result["production_calls"], [])
+                self.assertEqual(result["sandbox_calls"], [])
+                self.assertEqual(results[f"{intent}_stub_calls"], [])
+        self.assertEqual(unapproved["status"], "blocked")
+        self.assertIn("target_not_approved", unapproved["blockers"])
+        self.assertEqual(unapproved["production_calls"], [])
+        self.assertEqual(unapproved["sandbox_calls"], [])
+        self.assertEqual(unapproved_stub_calls, [])
+
     def test_postmortem_marks_unconfirmed_root_cause_and_links_backlog(self):
         with TemporaryDirectory() as work:
             root = Path(work)
@@ -589,10 +647,17 @@ class OperationsTests(AcceptanceCase):
         self.assertIn("已确认根因", confirmed_markdown)
         self.assertNotIn("{{", confirmed_markdown)
         self.assertFalse(insufficient_summary["root_cause_confirmed"])
+        self.assertIn(
+            "insufficient_root_cause_evidence", insufficient_summary["problems"]
+        )
+        self.assertIn("unverified_evidence_reference", insufficient_summary["problems"])
+        self.assertIn("问题：", insufficient_markdown)
+        self.assertIn("insufficient_root_cause_evidence", insufficient_markdown)
         self.assertIn("未确认假设", insufficient_markdown)
         self.assertIn("不得写成根因", insufficient_markdown)
         self.assertIn("连接池配置过小", insufficient_markdown)
         self.assertNotIn("已确认根因", insufficient_markdown)
+        self.assertNotIn("问题：", confirmed_markdown)
         self.assertNotIn("{{", insufficient_markdown)
         self.assertEqual(reimport["action"], "linked")
         self.assertEqual(reimport["linked_backlog_ids"], ["BL-001"])

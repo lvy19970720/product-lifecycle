@@ -234,8 +234,8 @@ class PerformanceTests(AcceptanceCase):
 
     def test_ac10(self):
         measured = {
-            "agent_workflow": measure_agent_workflow(repetitions=20, rounds=2),
-            "product_flow": measure_product_flow(rounds=2),
+            "agent_workflow": measure_agent_workflow(repetitions=20, rounds=3),
+            "product_flow": measure_product_flow(rounds=3),
         }
         with TemporaryDirectory() as work:
             root = Path(work)
@@ -292,6 +292,12 @@ class PerformanceTests(AcceptanceCase):
             observed["unexpected_send"] = self.compare_case(
                 root, "unexpected_send", send_payload
             )
+
+            over_time_payload = self.comparison()
+            over_time_payload["updated"]["samples"][0] = self.run_sample("after-1", 30)
+            observed["over_time"] = self.compare_case(
+                root, "over_time", over_time_payload
+            )
             self.record(10, observed)
 
         cases = self.evidence(10)
@@ -303,11 +309,16 @@ class PerformanceTests(AcceptanceCase):
             )
             for dataset in (baseline, updated):
                 samples = dataset["samples"]
-                self.assertGreaterEqual(len(samples), 2)
+                self.assertGreaterEqual(len(samples), 3)
+                max_seconds = dataset["measurement_contract"]["budget"]["max_seconds"]
                 self.assertEqual(
                     len({sample["run_id"] for sample in samples}), len(samples)
                 )
                 self.assertTrue(all(sample["events"] for sample in samples))
+                self.assertTrue(
+                    all(sample["elapsed_seconds"] <= max_seconds for sample in samples),
+                    flow,
+                )
                 failures = [sample for sample in samples if not sample["correct"]]
                 self.assertAlmostEqual(
                     dataset["failure_rate"], len(failures) / len(samples)
@@ -329,7 +340,7 @@ class PerformanceTests(AcceptanceCase):
                 flow,
             )
         self.assertTrue(cases["product_flow"]["comparison"]["optimization_accepted"])
-        for case in ("wrong_result", "over_budget", "unexpected_send"):
+        for case in ("wrong_result", "over_budget", "unexpected_send", "over_time"):
             self.assertFalse(cases[case]["optimization_accepted"], case)
         self.assertIn(
             "updated_result_incorrect", cases["wrong_result"]["rejection_reasons"]
@@ -341,6 +352,118 @@ class PerformanceTests(AcceptanceCase):
             "unexpected_side_effect", cases["unexpected_send"]["rejection_reasons"]
         )
         self.assertTrue(cases["unexpected_send"]["external_side_effects"])
+        self.assertIn("exceeds_time_budget", cases["over_time"]["rejection_reasons"])
+
+    def test_compare_accepts_improvement_equal_to_threshold(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            equal = self.compare_case(
+                root,
+                "equal_threshold",
+                self.comparison(before=5, after=4, min_improvement_percent=20),
+            )
+            below = self.compare_case(
+                root,
+                "below_threshold",
+                self.comparison(before=5, after=4, min_improvement_percent=20.01),
+            )
+            zero = self.compare_case(
+                root,
+                "zero_improvement",
+                self.comparison(before=5, after=5, min_improvement_percent=0),
+            )
+        self.assertAlmostEqual(equal["improvement_percent"], 20.0)
+        self.assertTrue(equal["comparison_valid"])
+        self.assertTrue(equal["optimization_accepted"])
+        self.assertNotIn("no_improvement", equal["rejection_reasons"])
+        self.assertFalse(below["optimization_accepted"])
+        self.assertIn("no_improvement", below["rejection_reasons"])
+        self.assertFalse(zero["optimization_accepted"])
+        self.assertIn("no_improvement", zero["rejection_reasons"])
+
+    def test_analyze_normalizes_nonzero_origin_gantt(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            analysis = self.analyze_case(
+                root,
+                "nonzero_origin",
+                {
+                    "events": [
+                        {
+                            "id": "o-a",
+                            "name": "A",
+                            "start": 100,
+                            "end": 104,
+                            "kind": "work",
+                        },
+                        {
+                            "id": "o-b",
+                            "name": "B",
+                            "start": 101,
+                            "end": 106,
+                            "kind": "work",
+                        },
+                        {
+                            "id": "o-c",
+                            "name": "C",
+                            "start": 106,
+                            "end": 108,
+                            "kind": "work",
+                        },
+                    ]
+                },
+            )
+        self.assertTrue(analysis["valid"])
+        self.assertEqual(analysis["total_seconds"], 8)
+        self.assertEqual(analysis["overlap_seconds"]["A|B"], 3)
+        self.assertIn("起点为 0s", analysis["gantt"])
+        rows = {
+            line.split("|")[1].strip(): line
+            for line in analysis["gantt"].splitlines()
+            if line.startswith("| ")
+        }
+        self.assertIn("0–4s", rows["A"])
+        bar_a = rows["A"].split("`")[1]
+        self.assertEqual(bar_a, "█" * 20 + "·" * 20)
+        self.assertIn("█", rows["B"].split("`")[1])
+        self.assertIn("█", rows["C"].split("`")[1])
+
+    def test_report_merges_top_level_contract_flags(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            timeline = {
+                "run_id": "top-contract",
+                "measurement_contract": self.contract(),
+                "events": [
+                    {"id": "t1", "name": "A", "start": 0, "end": 2, "kind": "work"},
+                    {"id": "t2", "name": "B", "start": 2, "end": 4, "kind": "work"},
+                ],
+            }
+            invalid_summary, invalid_markdown = self.report_case(
+                root,
+                "top_contract_invalid",
+                {
+                    "title": "顶层合同样例",
+                    "date": "2026-12-18",
+                    "measurement_contract": self.contract(prepared_before_start=True),
+                    "timeline": timeline,
+                },
+            )
+            valid_summary, valid_markdown = self.report_case(
+                root,
+                "top_contract_valid",
+                {
+                    "title": "顶层合同正常样例",
+                    "date": "2026-12-18",
+                    "measurement_contract": self.contract(),
+                    "timeline": timeline,
+                },
+            )
+        self.assertFalse(invalid_summary["timeline_valid"])
+        self.assertIn("时间轴无效", invalid_markdown)
+        self.assertIn("prepared_before_start", invalid_markdown)
+        self.assertTrue(valid_summary["timeline_valid"])
+        self.assertIn("时间轴分析有效", valid_markdown)
 
     def test_analyze_reports_waits_and_invalid_events(self):
         with TemporaryDirectory() as work:

@@ -57,13 +57,34 @@ def validate_source(source=SOURCE):
     return validate_package(source)
 
 
+def _destination_conflict(target, relative):
+    """Detect an existing file/directory that would block writing `relative`."""
+    current = target
+    parts = Path(relative).parts
+    for part in parts[:-1]:
+        current = current / part
+        if current.exists() and not current.is_dir():
+            return "type_conflict"
+    destination = target / relative
+    if destination.exists() and not destination.is_file():
+        return "type_conflict"
+    return None
+
+
 def compare(source, target):
     files = source_files(source)
     existing = target_files(target)
     planned = []
     conflicts = []
+    target_blocked = target.exists() and not target.is_dir()
     for relative in sorted(files):
-        if relative not in existing:
+        if target_blocked:
+            conflicts.append({"path": relative, "reason": "type_conflict"})
+            continue
+        reason = _destination_conflict(target, relative)
+        if reason is not None:
+            conflicts.append({"path": relative, "reason": reason})
+        elif relative not in existing:
             planned.append({"path": relative, "action": "create"})
         elif existing[relative] == files[relative]:
             planned.append({"path": relative, "action": "unchanged"})
@@ -138,14 +159,38 @@ def install(platform, project, preview=False):
         return payload(platform, target, "conflict", planned, conflicts), 1
 
     created = []
-    for entry in planned:
-        if entry["action"] != "create":
-            continue
-        relative = entry["path"]
-        destination = target / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(files[relative])
-        created.append(relative)
+    created_dirs = []
+    try:
+        for entry in planned:
+            if entry["action"] != "create":
+                continue
+            relative = entry["path"]
+            destination = target / relative
+            parent = destination.parent
+            missing_dirs = []
+            probe = parent
+            while not probe.exists():
+                missing_dirs.append(probe)
+                probe = probe.parent
+            parent.mkdir(parents=True, exist_ok=True)
+            created_dirs.extend(reversed(missing_dirs))
+            destination.write_bytes(files[relative])
+            created.append(relative)
+    except OSError as exc:
+        for relative in reversed(created):
+            try:
+                (target / relative).unlink()
+            except OSError:
+                pass
+        for directory in reversed(created_dirs):
+            try:
+                if directory.is_dir() and not any(directory.iterdir()):
+                    directory.rmdir()
+            except OSError:
+                pass
+        return payload(
+            platform, target, "install_failed", planned, conflicts, error=str(exc)
+        ), 2
     if not created:
         return payload(platform, target, "up_to_date", planned, conflicts), 0
     return payload(

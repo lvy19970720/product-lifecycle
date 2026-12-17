@@ -508,6 +508,35 @@ class DeliveryTests(AcceptanceCase):
         for result in (missing, malformed, invalid, empty_run):
             self.assertNotEqual(result.returncode, 0)
 
+    def test_gate_flags_unactivated_and_unexpected_activation(self):
+        scheduled = ["tests/test_x.py::test_ok", "tests/test_x.py::test_pending"]
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            unactivated = self.gate_case(
+                root,
+                "unactivated",
+                {
+                    "scheduled_tests": scheduled,
+                    "activated_tests": [scheduled[0]],
+                    "test_results": [{"id": scheduled[0], "status": "passed"}],
+                },
+            )
+            unexpected = self.gate_case(
+                root,
+                "unexpected",
+                {
+                    "scheduled_tests": [scheduled[0]],
+                    "activated_tests": scheduled,
+                    "test_results": [{"id": scheduled[0], "status": "passed"}],
+                },
+            )
+        self.assertFalse(unactivated["passes"])
+        self.assertIn("unactivated_scheduled_tests", unactivated["problems"])
+        self.assertEqual(unactivated["unactivated_tests"], [scheduled[1]])
+        self.assertFalse(unexpected["passes"])
+        self.assertIn("unexpected_activated_tests", unexpected["problems"])
+        self.assertEqual(unexpected["unexpected_activated_tests"], [scheduled[1]])
+
     def test_gate_only_blocks_confirmed_open_findings_and_missing_results(self):
         scheduled = ["tests/test_x.py::test_ok"]
         base = {
