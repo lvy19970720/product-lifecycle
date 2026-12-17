@@ -1,0 +1,265 @@
+{
+  "allowed_side_effects": [],
+  "baseline": {
+    "measurement_contract": {
+      "budget": {
+        "max_failure_rate": 0,
+        "max_seconds": 2.0
+      },
+      "data_scale": "20 files / 500 records",
+      "end_event": "result_ready",
+      "environment": "Windows 10 / Python 3.12.10",
+      "input": "20 files, 1 transient failure, 500 existing records",
+      "name": "batch_upload_local_index",
+      "start_event": "user_submit",
+      "temperature": "warm",
+      "version": "local-stub"
+    },
+    "samples": [
+      {
+        "correct": true,
+        "elapsed_seconds": 1.659585,
+        "events": [
+          {
+            "end": 1.5363571000052616,
+            "id": "before-1-e1",
+            "kind": "work",
+            "name": "upload_19_files",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 1.6556098000146449,
+            "id": "before-1-e2",
+            "kind": "work",
+            "name": "retry_1_failed",
+            "start": 1.5363571000052616,
+            "status": "ok"
+          },
+          {
+            "end": 1.659585,
+            "id": "before-1-e3",
+            "kind": "work",
+            "name": "verify_result",
+            "start": 1.6556098000146449,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "before-1",
+        "side_effects": [],
+        "temperature": "warm"
+      },
+      {
+        "correct": true,
+        "elapsed_seconds": 0.994392,
+        "events": [
+          {
+            "end": 0.977206000010483,
+            "id": "before-2-e1",
+            "kind": "work",
+            "name": "upload_19_files",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 0.9915762000018731,
+            "id": "before-2-e2",
+            "kind": "work",
+            "name": "retry_1_failed",
+            "start": 0.977206000010483,
+            "status": "ok"
+          },
+          {
+            "end": 0.994392,
+            "id": "before-2-e3",
+            "kind": "work",
+            "name": "verify_result",
+            "start": 0.9915762000018731,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "before-2",
+        "side_effects": [],
+        "temperature": "warm"
+      },
+      {
+        "correct": true,
+        "elapsed_seconds": 1.319155,
+        "events": [
+          {
+            "end": 1.2035955999745056,
+            "id": "before-3-e1",
+            "kind": "work",
+            "name": "upload_19_files",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 1.3155856999801472,
+            "id": "before-3-e2",
+            "kind": "work",
+            "name": "retry_1_failed",
+            "start": 1.2035955999745056,
+            "status": "ok"
+          },
+          {
+            "end": 1.319155,
+            "id": "before-3-e3",
+            "kind": "work",
+            "name": "verify_result",
+            "start": 1.3155856999801472,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "before-3",
+        "side_effects": [],
+        "temperature": "warm"
+      }
+    ]
+  },
+  "date": "2026-12-17",
+  "environment": "Windows 10 / Python 3.12.10 / 本地隔离文件存储替身",
+  "flow": "product_flow",
+  "limitations": [
+    "使用本地临时文件替身模拟存储索引，不包含真实网络、鉴权与数据库开销。",
+    "仅依据正确性断言、时间预算与副作用边界判定；未测量真实生产吞吐或尾延迟。",
+    "无真实发送、发布或外部写入，副作用仅限本地临时文件。"
+  ],
+  "min_improvement_percent": 0,
+  "raw_evidence_paths": [
+    {
+      "description": "前后原始事件（3 轮 × 20 文件批量上传、第 21 个拒绝、单文件重试）",
+      "path": "docs/audit/perf/product_flow.json"
+    }
+  ],
+  "title": "产品链路性能实测报告（批量上传元数据索引：逐文件读写 vs 批量读写）",
+  "updated": {
+    "measurement_contract": {
+      "budget": {
+        "max_failure_rate": 0,
+        "max_seconds": 2.0
+      },
+      "data_scale": "20 files / 500 records",
+      "end_event": "result_ready",
+      "environment": "Windows 10 / Python 3.12.10",
+      "input": "20 files, 1 transient failure, 500 existing records",
+      "name": "batch_upload_local_index",
+      "start_event": "user_submit",
+      "temperature": "warm",
+      "version": "local-stub"
+    },
+    "samples": [
+      {
+        "correct": true,
+        "elapsed_seconds": 0.160125,
+        "events": [
+          {
+            "end": 0.11059290001867339,
+            "id": "after-1-e1",
+            "kind": "work",
+            "name": "upload_19_files",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 0.15300430002389476,
+            "id": "after-1-e2",
+            "kind": "work",
+            "name": "retry_1_failed",
+            "start": 0.11059290001867339,
+            "status": "ok"
+          },
+          {
+            "end": 0.160125,
+            "id": "after-1-e3",
+            "kind": "work",
+            "name": "verify_result",
+            "start": 0.15300430002389476,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "after-1",
+        "side_effects": [],
+        "temperature": "warm"
+      },
+      {
+        "correct": true,
+        "elapsed_seconds": 0.174737,
+        "events": [
+          {
+            "end": 0.12448450003284961,
+            "id": "after-2-e1",
+            "kind": "work",
+            "name": "upload_19_files",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 0.17072560003725812,
+            "id": "after-2-e2",
+            "kind": "work",
+            "name": "retry_1_failed",
+            "start": 0.12448450003284961,
+            "status": "ok"
+          },
+          {
+            "end": 0.174737,
+            "id": "after-2-e3",
+            "kind": "work",
+            "name": "verify_result",
+            "start": 0.17072560003725812,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "after-2",
+        "side_effects": [],
+        "temperature": "warm"
+      },
+      {
+        "correct": true,
+        "elapsed_seconds": 0.194451,
+        "events": [
+          {
+            "end": 0.1251886000391096,
+            "id": "after-3-e1",
+            "kind": "work",
+            "name": "upload_19_files",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 0.19155139999929816,
+            "id": "after-3-e2",
+            "kind": "work",
+            "name": "retry_1_failed",
+            "start": 0.1251886000391096,
+            "status": "ok"
+          },
+          {
+            "end": 0.194451,
+            "id": "after-3-e3",
+            "kind": "work",
+            "name": "verify_result",
+            "start": 0.19155139999929816,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "after-3",
+        "side_effects": [],
+        "temperature": "warm"
+      }
+    ]
+  }
+}

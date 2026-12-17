@@ -1,0 +1,220 @@
+{
+  "allowed_side_effects": [],
+  "baseline": {
+    "measurement_contract": {
+      "baseline_bundle": "v2.2 legacy 11-file bundle load",
+      "budget": {
+        "max_failure_rate": 0,
+        "max_seconds": 5.0
+      },
+      "data_scale": "30 repeated task instances per sample",
+      "end_event": "route_ready",
+      "environment": "Windows 10 / Python 3.12.10",
+      "input": "修复这个单点 bug，接口返回空值",
+      "name": "agent_workflow_route_task",
+      "start_event": "task_received",
+      "temperature": "warm",
+      "version": "local-workflow-executor"
+    },
+    "samples": [
+      {
+        "correct": true,
+        "elapsed_seconds": 0.681845,
+        "events": [
+          {
+            "end": 0.03106619999743998,
+            "id": "before-1-e1",
+            "kind": "work",
+            "name": "load_full_bundle",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 0.681845,
+            "id": "before-1-e2",
+            "kind": "work",
+            "name": "resolve_scenario",
+            "start": 0.03106619999743998,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "before-1",
+        "side_effects": [],
+        "temperature": "warm"
+      },
+      {
+        "correct": true,
+        "elapsed_seconds": 0.375642,
+        "events": [
+          {
+            "end": 0.04567909997422248,
+            "id": "before-2-e1",
+            "kind": "work",
+            "name": "load_full_bundle",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 0.375642,
+            "id": "before-2-e2",
+            "kind": "work",
+            "name": "resolve_scenario",
+            "start": 0.04567909997422248,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "before-2",
+        "side_effects": [],
+        "temperature": "warm"
+      },
+      {
+        "correct": true,
+        "elapsed_seconds": 0.413928,
+        "events": [
+          {
+            "end": 0.011394300032407045,
+            "id": "before-3-e1",
+            "kind": "work",
+            "name": "load_full_bundle",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 0.413928,
+            "id": "before-3-e2",
+            "kind": "work",
+            "name": "resolve_scenario",
+            "start": 0.011394300032407045,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "before-3",
+        "side_effects": [],
+        "temperature": "warm"
+      }
+    ]
+  },
+  "date": "2026-12-17",
+  "environment": "Windows 10 / Python 3.12.10 / 本地隔离工作流执行器",
+  "flow": "agent_workflow",
+  "limitations": [
+    "仅测量本地文档加载、上下文解析/场景匹配与按需路由解析，不包含模型推理、平台启动和网络耗时。",
+    "温度口径为 warm：文档在样本起始阶段读入内存，随后重复执行同一任务 30 次以放大上下文处理差异；不含首次冷盘读取。",
+    "基线为父目录 v2.2 的 11 份存量文档全量加载，新版为入口文件加路由选中参考的按需加载；数字仅代表本机本次隔离样例。",
+    "无真实发送、发布或外部写入，副作用为本地临时文件。"
+  ],
+  "min_improvement_percent": 0,
+  "raw_evidence_paths": [
+    {
+      "description": "前后原始事件（3 轮 × 每轮 30 次同一路由任务）",
+      "path": "docs/audit/perf/agent_workflow.json"
+    }
+  ],
+  "title": "AI 工作流性能实测报告（v2.2 手动全量加载 vs product-lifecycle 按需加载）",
+  "updated": {
+    "measurement_contract": {
+      "baseline_bundle": "v2.2 legacy 11-file bundle load",
+      "budget": {
+        "max_failure_rate": 0,
+        "max_seconds": 5.0
+      },
+      "data_scale": "30 repeated task instances per sample",
+      "end_event": "route_ready",
+      "environment": "Windows 10 / Python 3.12.10",
+      "input": "修复这个单点 bug，接口返回空值",
+      "name": "agent_workflow_route_task",
+      "start_event": "task_received",
+      "temperature": "warm",
+      "version": "local-workflow-executor"
+    },
+    "samples": [
+      {
+        "correct": true,
+        "elapsed_seconds": 0.07831,
+        "events": [
+          {
+            "end": 0.010523199976887554,
+            "id": "after-1-e1",
+            "kind": "work",
+            "name": "load_entry_and_references",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 0.07831,
+            "id": "after-1-e2",
+            "kind": "work",
+            "name": "resolve_route",
+            "start": 0.010523199976887554,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "after-1",
+        "side_effects": [],
+        "temperature": "warm"
+      },
+      {
+        "correct": true,
+        "elapsed_seconds": 0.148882,
+        "events": [
+          {
+            "end": 0.016009600018151104,
+            "id": "after-2-e1",
+            "kind": "work",
+            "name": "load_entry_and_references",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 0.148882,
+            "id": "after-2-e2",
+            "kind": "work",
+            "name": "resolve_route",
+            "start": 0.016009600018151104,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "after-2",
+        "side_effects": [],
+        "temperature": "warm"
+      },
+      {
+        "correct": true,
+        "elapsed_seconds": 0.065788,
+        "events": [
+          {
+            "end": 0.01330920000327751,
+            "id": "after-3-e1",
+            "kind": "work",
+            "name": "load_entry_and_references",
+            "start": 0.0,
+            "status": "ok"
+          },
+          {
+            "end": 0.065788,
+            "id": "after-3-e2",
+            "kind": "work",
+            "name": "resolve_route",
+            "start": 0.01330920000327751,
+            "status": "ok"
+          }
+        ],
+        "failure_reason": null,
+        "resources": {},
+        "run_id": "after-3",
+        "side_effects": [],
+        "temperature": "warm"
+      }
+    ]
+  }
+}

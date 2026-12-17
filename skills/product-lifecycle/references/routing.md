@@ -52,15 +52,16 @@
 - [研发、测试与交付](delivery.md)：分级验证、待激活测试、阶段门禁、受控并行、失败处理与熔断。
 - [代码审查](review.md)：只读审查分级 P0~P3、报告结构、确认后消项与回归验证。
 - [重构与瘦身](refactoring.md)：确定与疑似结论、引用排查、重构蓝图与受控并行。
+- [性能优化与实测](performance.md)、[性能报告模板](../assets/PERF_REPORT.md)：锁定口径、原始事件、时间轴与甘特图、前后对比与优化判定。
 - [需求映射与写入守卫脚本](../scripts/product.py)：`check-plan` 检查需求覆盖与关键假设，`guard-write` 拦截越界写入。
 - [校验与快照脚本](../scripts/verify.py)：`classify` 判定 V1/V2/V3 与命令门禁，`gate` 检查阶段交付条件，`snapshot`/`circuit-breaker` 保留现场。
+- [时间轴与对比脚本](../scripts/timeline.py)：`analyze` 计算分段/重叠/等待与甘特图，`compare` 核对口径与统计并判定优化，`report` 从原始事件生成报告。
 - `../scripts/scan.py`、`../scripts/check.py`、`../scripts/route.py`：只读识别、恢复与路由脚本。
 
 后续阶段交付、当前尚未可用的参考（出现在路由结果 `unavailable_references` 中时必须明确告知未交付，不得假装已执行）：
 
 | 参考 | 用途 | 计划阶段 |
 | --- | --- | --- |
-| `references/performance.md`、`assets/PERF_REPORT.md` | 工作流与产品性能实测 | Phase 5 |
 | `references/release.md`、`references/maintenance.md`、`assets/RELEASE.md`、`assets/POSTMORTEM.md` | 发布准备、故障与反馈维护 | Phase 6 |
 | `references/frontend.md` | 前端界面状态、可访问性与视觉回归，仅在任务涉及前端时加载 | 后续阶段 |
 

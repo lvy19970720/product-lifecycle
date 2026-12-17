@@ -230,13 +230,14 @@
   - **准出标准** V3。AC-6、AC-7 通过，未跟踪迁移文件不会漏判，失败命令和本轮遗留跳过项可阻断交付，熔断后原用户改动完整。
   - **交接** `verify.py` 提供 `classify`（V1/V2/V3 判定、未跟踪迁移与动态影响升级、命令失败/未执行/范围不符阻断）、`gate`（待激活测试、遗留 Pending、失败测试、确认级 P0/P1 阻断）与 `snapshot`/`circuit-breaker`（熔断保留用户改动）；`delivery.md`、`review.md`、`refactoring.md` 固化三条短路径、审查分级与瘦身证据，路由参考可用性已同步。2 项验收测试已激活并通过（35 项测试中 30 通过、5 项待激活）。下一步在 Phase 5 实现工作流与产品性能实测，激活 AC-9、AC-10。
 
-- [ ] **Phase 5 · 工作流与产品性能实测（独立专项）**
+- [x] **Phase 5 · 工作流与产品性能实测（独立专项）**
   - **前置依赖** Phase 4。
   - **输入** 正确性基线、事件样本、可重复的隔离任务及约定计时边界。
   - **输出** `references/performance.md`、`scripts/timeline.py`、`assets/PERF_REPORT.md`、`tests/test_performance.py` 及脱敏实测报告。
   - **核心变更** 实现时间轴计算、前后对比和异常判定。分别测一次手动 v2.2 与新版做同一工作流的全过程，以及一个产品样例的优化前后链路。保留失败和无收益结论。
   - **待激活验收测试** `tests/test_performance.py::test_ac09`、`tests/test_performance.py::test_ac10`。
   - **准出标准** 预期 V2，涉及共享契约、并行汇总或无法圈定影响面时 V3。AC-9、AC-10 通过，原始事件可以重算报告，甘特图能区分并行和等待，确认前无真实发送。
+  - **交接** `timeline.py` 提供 `analyze`（分段/总耗时/重叠/等待/甘特图与来源事件 ID）、`compare`（同口径校验、失败率与成功轮次中位数、改善率、预算/正确性/副作用判定）与 `report`（从原始事件复算 Markdown 报告）；`performance.md`、`PERF_REPORT.md` 模板固化起止口径、事件契约、无收益与失败保留规则，路由与 `SKILL.md` 已移除性能参考的未交付标注。脱敏实测报告与原始事件落盘 `docs/audit/PERF_REPORT.md`、`docs/audit/PERF_REPORT_product.md` 与 `docs/audit/perf/`。2 项验收测试已激活并通过（39 项测试中 36 通过、3 项待激活）。下一步在 Phase 6 实现发布准备、故障与反馈，激活 AC-11、AC-12。
 
 - [ ] **Phase 6 · 发布准备、故障与反馈（串行集成）**
   - **前置依赖** Phase 5。
@@ -264,3 +265,4 @@
 | 2026-12-17 | 蓝图评审前 | 范围 | 用户确认在 `prompts/product-lifecycle/` 单独保留一份蓝图，克隆指定 Gitee 空仓库，仅本地提交，不推送。尚未授权进入实现 |
 | 2026-12-17 | Phase 0 | 确认 | 用户通过蓝图并授权开始 Phase 0 |
 | 2026-12-17 | Phase 4 | 确认 | 用户指令推进 Phase 4，激活 AC-6、AC-7 |
+| 2026-12-17 | Phase 5 | 确认 | 用户指令推进 Phase 5，激活 AC-9、AC-10 |
