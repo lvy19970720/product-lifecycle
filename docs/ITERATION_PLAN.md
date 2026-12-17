@@ -221,13 +221,14 @@
   - **准出标准** V3。AC-2、AC-3 通过，缺失 AC、未确认的关键假设和不允许的文件改动均可被识别。
   - **交接** `product.py` 提供 `check-plan`（范围内需求覆盖、未知需求、失败重试场景、重试行为与关键假设校验）与 `guard-write`（按路由白名单和 `write_scope` 拦截越界写入、路径穿越与删除）；`product.md`、`design.md`、`assets/PRD.md`、`assets/PLAN.md` 固化需求→AC→人工验收映射、架构确认边界与模板，路由可用性已同步。2 项验收测试已激活并通过（29 项测试中 22 通过、7 项待激活）。下一步在 Phase 4 实现研发、测试与治理，激活 AC-6、AC-7。
 
-- [ ] **Phase 4 · 研发、测试与治理（串行集成）**
+- [x] **Phase 4 · 研发、测试与治理（串行集成）**
   - **前置依赖** Phase 3。
   - **输入** 已确认蓝图、工程命令和模拟改动集。
   - **输出** `references/delivery.md`、`references/review.md`、`references/refactoring.md`、`scripts/verify.py`、`tests/test_delivery.py`。
   - **核心变更** 落实分级验证、待激活测试、审查分级、瘦身证据、受控并行和保留用户改动的失败处理。覆盖单点 Bug、跨模块改动与只读审查三条短路径。
   - **待激活验收测试** `tests/test_delivery.py::test_ac06`、`tests/test_delivery.py::test_ac07`。
   - **准出标准** V3。AC-6、AC-7 通过，未跟踪迁移文件不会漏判，失败命令和本轮遗留跳过项可阻断交付，熔断后原用户改动完整。
+  - **交接** `verify.py` 提供 `classify`（V1/V2/V3 判定、未跟踪迁移与动态影响升级、命令失败/未执行/范围不符阻断）、`gate`（待激活测试、遗留 Pending、失败测试、确认级 P0/P1 阻断）与 `snapshot`/`circuit-breaker`（熔断保留用户改动）；`delivery.md`、`review.md`、`refactoring.md` 固化三条短路径、审查分级与瘦身证据，路由参考可用性已同步。2 项验收测试已激活并通过（35 项测试中 30 通过、5 项待激活）。下一步在 Phase 5 实现工作流与产品性能实测，激活 AC-9、AC-10。
 
 - [ ] **Phase 5 · 工作流与产品性能实测（独立专项）**
   - **前置依赖** Phase 4。
@@ -262,3 +263,4 @@
 | 2026-12-17 | 蓝图评审前 | 决策 | 用户选择多平台共用、半自动执行、通用多技术栈。Codex 为首个实现，Claude Code 为第二个验收平台 |
 | 2026-12-17 | 蓝图评审前 | 范围 | 用户确认在 `prompts/product-lifecycle/` 单独保留一份蓝图，克隆指定 Gitee 空仓库，仅本地提交，不推送。尚未授权进入实现 |
 | 2026-12-17 | Phase 0 | 确认 | 用户通过蓝图并授权开始 Phase 0 |
+| 2026-12-17 | Phase 4 | 确认 | 用户指令推进 Phase 4，激活 AC-6、AC-7 |

@@ -14,7 +14,8 @@ description: 面向软件产品的需求讨论、方案规划、研发测试、�
 3. 需要识别目标项目时运行只读脚本：`scripts/scan.py <项目根目录>` 与 `scripts/check.py <项目根目录>`。意图不明确或含旧手册口令时，运行 `scripts/route.py --text "<用户消息>"` 获取 JSON 路由结果。
 4. 只加载路由选中的参考文件。后端任务不加载前端专属规则；疑似死代码只列入报告，不自动删除。
 5. 产品讨论与方案阶段使用[产品需求与交互设计](references/product.md)、[技术方案与架构取舍](references/design.md)及 `assets/PRD.md`、`assets/PLAN.md` 模板；写入前运行 `scripts/product.py guard-write` 校验越界写入，需求映射用 `scripts/product.py check-plan` 检查覆盖、未知需求与关键假设。
-6. 路由结果包含 `unavailable_references` 时，明确告知用户对应专项流程尚未交付，不输出虚假成功；可先交付只读分析，或建议使用目标项目已有流程。
+6. 研发、测试与治理阶段使用[研发、测试与交付](references/delivery.md)、[代码审查](references/review.md)与[重构与瘦身](references/refactoring.md)；用 `scripts/verify.py classify` 判定 V1/V2/V3 并核对命令结果，用 `scripts/verify.py gate` 检查待激活测试、失败测试与确认级 P0/P1，熔断时用 `snapshot` 或 `circuit-breaker` 保留现场。
+7. 路由结果包含 `unavailable_references` 时，明确告知用户对应专项流程尚未交付，不输出虚假成功；可先交付只读分析，或建议使用目标项目已有流程。
 
 ## 行为边界
 
