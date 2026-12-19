@@ -3,14 +3,22 @@
 import argparse
 import ast
 import hashlib
+import importlib.util
 import json
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills" / "product-lifecycle"
+ENTRY_REFERENCES = {"references/core.md", "references/routing.md"}
+ROUTING_ROW = re.compile(
+    r"^\|\s*(\d+)\s+[^|]+\|\s*[^|]+\|\s*`([^`]+)`\s*\|\s*`([^`]+)`\s*\|\s*([^|]+)\|$"
+)
+TABLE_RESOURCE = re.compile(r"`((?:references|assets)/[^`]+)`")
+ENTRY_RESOURCE = re.compile(r"(?:references|assets)/[A-Za-z0-9_-]+\.md")
 
 
 def _is_link(path):
@@ -79,6 +87,81 @@ def validate_links(path, root):
             errors.append(f"Link leaves the skill package: {match[1]}")
         elif not target.exists():
             errors.append(f"Missing local link in {path.relative_to(root)}: {match[1]}")
+    return errors
+
+
+def _route_rules(skill):
+    """Execute route.py without writing bytecode and index legacy scenario rules."""
+    path = skill / "scripts" / "route.py"
+    spec = importlib.util.spec_from_file_location("product_lifecycle_route", path)
+    if spec is None or spec.loader is None:
+        raise ValueError("route.py cannot be loaded")
+    module = importlib.util.module_from_spec(spec)
+    previous = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous
+    return {
+        item["scenario"]: item
+        for item in module.RULES
+        if item.get("scenario") is not None
+    }
+
+
+def validate_routing(skill):
+    """Keep routing.md's scenario table aligned with route.py and SKILL.md slim."""
+    routing = skill / "references" / "routing.md"
+    entry = skill / "SKILL.md"
+    if not routing.is_file() or not entry.is_file():
+        return ["Routing table or SKILL.md is missing"]
+
+    errors = []
+    rows = {}
+    for line in routing.read_text(encoding="utf-8").splitlines():
+        match = ROUTING_ROW.match(line)
+        if match is None:
+            continue
+        number = int(match[1])
+        if number in rows:
+            errors.append(f"Routing table repeats scenario {number}")
+        rows[number] = (match[2], match[3], sorted(TABLE_RESOURCE.findall(match[4])))
+
+    rules = _route_rules(skill)
+    if set(rows) != set(rules):
+        errors.append(
+            f"Routing table scenarios {sorted(rows)} do not match route.py {sorted(rules)}"
+        )
+    for number in sorted(set(rows) & set(rules)):
+        primary, mode, references = rows[number]
+        rule = rules[number]
+        if primary != rule["primary_route"]:
+            errors.append(
+                f"Routing table scenario {number} primary_route {primary} "
+                f"!= route.py {rule['primary_route']}"
+            )
+        if mode != rule["mode"]:
+            errors.append(
+                f"Routing table scenario {number} mode {mode} "
+                f"!= route.py {rule['mode']}"
+            )
+        expected = sorted(rule["references"])
+        if references != expected:
+            errors.append(
+                f"Routing table scenario {number} references {references} "
+                f"!= route.py {expected}"
+            )
+
+    repeated = sorted(
+        set(ENTRY_RESOURCE.findall(entry.read_text(encoding="utf-8")))
+        - ENTRY_REFERENCES
+    )
+    if repeated:
+        errors.append(
+            "SKILL.md repeats stage resources; keep them in routing.md: "
+            + ", ".join(repeated)
+        )
     return errors
 
 
@@ -162,14 +245,20 @@ def main():
     )
     args = parser.parse_args()
     try:
-        errors = validate_package(SKILL) + validate_registration(ROOT)
+        errors = (
+            validate_package(SKILL)
+            + validate_routing(SKILL)
+            + validate_registration(ROOT)
+        )
         if args.legacy_root is not None:
             errors.extend(validate_legacy(args.legacy_root))
     except (OSError, ValueError, SyntaxError) as exc:
         parser.exit(1, f"FAIL: {exc}\n")
     if errors:
         parser.exit(1, "\n".join(f"FAIL: {error}" for error in errors) + "\n")
-    print("PASS: Skill package links and blueprint test registration")
+    print(
+        "PASS: Skill package links, routing consistency and blueprint test registration"
+    )
     if args.legacy_root is not None:
         print("PASS: 11 v2.2 source files match the migration baseline")
 

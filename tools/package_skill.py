@@ -52,9 +52,9 @@ def target_files(target):
 def validate_source(source=SOURCE):
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from tools.validate import validate_package
+    from tools.validate import validate_package, validate_routing
 
-    return validate_package(source)
+    return validate_package(source) + validate_routing(source)
 
 
 def _destination_conflict(target, relative):

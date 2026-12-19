@@ -14,6 +14,7 @@ from tools.validate import (
     validate_legacy,
     validate_package,
     validate_registration,
+    validate_routing,
 )
 
 
@@ -101,6 +102,55 @@ class BaselineTests(unittest.TestCase):
         self.assertTrue(any("Missing local link" in error for error in errors))
         self.assertTrue(
             any("Link leaves the skill package" in error for error in errors)
+        )
+
+    def test_routing_table_matches_route_rules_and_entry_stays_slim(self):
+        row = "| 1 0-1 全新项目 | 从零 | `product_iteration` | `blueprint` | "
+        with TemporaryDirectory() as work:
+            root = Path(work) / "product-lifecycle"
+            (root / "references").mkdir(parents=True)
+            (root / "scripts").mkdir()
+            (root / "SKILL.md").write_text(
+                "---\nname: product-lifecycle\ndescription: Example\n---\n"
+                "[core](references/core.md) [routing](references/routing.md)\n",
+                encoding="utf-8",
+            )
+            (root / "references/routing.md").write_text(
+                "| 场景 | 识别词 | 主流程 | 模式 | 专项参考 |\n"
+                "| --- | --- | --- | --- | --- |\n"
+                f"{row}`references/product.md`、`assets/PRD.md`，"
+                "蓝图写入 `docs/ITERATION_PLAN.md` |\n",
+                encoding="utf-8",
+            )
+            (root / "scripts/route.py").write_text(
+                "RULES = (\n"
+                "    {'scenario': 1, 'primary_route': 'product_iteration', "
+                "'mode': 'blueprint', "
+                "'references': ('references/product.md', 'assets/PRD.md')},\n"
+                "    {'scenario': None, 'primary_route': 'review', "
+                "'mode': 'review', 'references': ()},\n"
+                ")\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(validate_routing(root), [])
+
+            (root / "references/routing.md").write_text(
+                "| 场景 | 识别词 | 主流程 | 模式 | 专项参考 |\n"
+                "| --- | --- | --- | --- | --- |\n"
+                "| 1 0-1 全新项目 | 从零 | `product_iteration` | `micro` | "
+                "`references/design.md` |\n",
+                encoding="utf-8",
+            )
+            (root / "SKILL.md").write_text(
+                "---\nname: product-lifecycle\ndescription: Example\n---\n"
+                "[core](references/core.md) `assets/PRD.md`\n",
+                encoding="utf-8",
+            )
+            errors = validate_routing(root)
+        self.assertTrue(any("mode micro" in error for error in errors))
+        self.assertTrue(any("references" in error for error in errors))
+        self.assertTrue(
+            any("SKILL.md repeats stage resources" in error for error in errors)
         )
 
     def test_exercises_isolated_normal_and_blocked_project_inputs(self):

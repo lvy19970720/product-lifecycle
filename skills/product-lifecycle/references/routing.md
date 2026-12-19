@@ -1,6 +1,6 @@
 # 路由与加载边界
 
-本文件决定本次任务进入哪条主流程、允许读哪些参考、允许写到哪里以及停在哪里。规则由 `../scripts/route.py` 提供可执行的同源映射；脚本只输出 JSON 决策，不写任何文件。
+本文件决定本次任务进入哪条主流程、允许读哪些参考、允许写到哪里以及停在哪里。§2 路由表与 `../scripts/route.py` 的 `RULES` 同源，修改任意一侧须同步另一侧，并由 `tools/validate.py` 校验一致；脚本只输出 JSON 决策，不写任何文件。
 
 ## 1. 识别顺序与歧义处理
 
@@ -14,7 +14,7 @@
 | 场景 | 典型识别词 | 主流程 `primary_route` | 模式 `mode` | 专项参考 |
 | --- | --- | --- | --- | --- |
 | 1 0-1 全新项目 | 从零、0-1、全新项目 | `product_iteration` | `blueprint` | `references/product.md`、`references/design.md`、`assets/PRD.md`、`assets/PLAN.md` |
-| 2 存量迭代/二开 | 新版本、版本迭代、存量项目 | `product_iteration` | `blueprint` | 同上，蓝图写入 `docs/ITERATION_PLAN.md` |
+| 2 存量迭代/二开 | 新版本、版本迭代、存量项目 | `product_iteration` | `blueprint` | `references/product.md`、`references/design.md`、`assets/PRD.md`、`assets/PLAN.md`，蓝图写入 `docs/ITERATION_PLAN.md` |
 | 3 重构/技术栈迁移 | 重构、技术栈迁移、迁移到 | `engineering` | `blueprint` | `references/refactoring.md`、`references/delivery.md`，蓝图写入 `docs/REFACTOR_PLAN.md` |
 | 4 单点修 Bug | 单点修复、单点 bug、修复这个 | `maintenance` | `micro` | `references/delivery.md` |
 | 5 技术预研 Spike | 预研、原型验证、spike、PoC | `engineering` | `micro` | `references/delivery.md` |
