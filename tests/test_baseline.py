@@ -11,6 +11,7 @@ from tests.cases import PROJECT_FILES, RESUME_PLAN
 from tools.validate import (
     ROOT,
     SKILL,
+    V3_PLAN,
     validate_legacy,
     validate_package,
     validate_registration,
@@ -34,7 +35,7 @@ class BaselineTests(unittest.TestCase):
         suite = unittest.TestLoader().discover(
             str(ROOT / "tests"), top_level_dir=str(ROOT)
         )
-        plan = (ROOT / "docs/ITERATION_PLAN.md").read_text(encoding="utf-8")
+        plan = (ROOT / V3_PLAN).read_text(encoding="utf-8")
         declared = {
             int(number): int(phase)
             for number, phase in re.findall(
@@ -184,7 +185,7 @@ class BaselineTests(unittest.TestCase):
             (ROOT / "tests/fixtures/legacy_sources.json").read_text(encoding="utf-8")
         )
         self.assertEqual(len(manifest), 11)
-        plan = (ROOT / "docs/ITERATION_PLAN.md").read_text(encoding="utf-8")
+        plan = (ROOT / V3_PLAN).read_text(encoding="utf-8")
         for name, digest in manifest.items():
             self.assertIn(f"`{name}`", plan)
             self.assertRegex(digest, r"^[0-9a-f]{64}$")

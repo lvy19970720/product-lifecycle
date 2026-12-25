@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills" / "product-lifecycle"
+V3_PLAN = Path("docs/archive/2026-12-17-product-lifecycle-v3/ITERATION_PLAN.md")
 ENTRY_REFERENCES = {"references/core.md", "references/routing.md"}
 ROUTING_ROW = re.compile(
     r"^\|\s*(\d+)\s+[^|]+\|\s*[^|]+\|\s*`([^`]+)`\s*\|\s*`([^`]+)`\s*\|\s*([^|]+)\|$"
@@ -166,7 +167,10 @@ def validate_routing(skill):
 
 
 def validate_registration(root):
-    plan = (root / "docs/ITERATION_PLAN.md").read_text(encoding="utf-8")
+    plan_path = root / V3_PLAN
+    if not plan_path.is_file():
+        plan_path = root / "docs/ITERATION_PLAN.md"
+    plan = plan_path.read_text(encoding="utf-8")
     rows = re.findall(r"(?m)^\| AC-(\d+) \|[^\n]+\| Phase (\d+) \|$", plan)
     declared = {int(number): int(phase) for number, phase in rows}
     if len(rows) != len(declared) or not declared:
