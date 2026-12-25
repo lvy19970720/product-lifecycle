@@ -26,7 +26,6 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
-    @unittest.skip("Pending Phase 1: RD-AC1")
     def test_rd_ac1(self):
         read_only = self.output(
             "route.py",
@@ -68,7 +67,6 @@ class ResearchWorkflowTests(unittest.TestCase):
         micro = self.output("route.py", "--text", "单点修复上传失败")
         self.assertEqual(micro["mode"], "micro")
 
-    @unittest.skip("Pending Phase 1: RD-AC2")
     def test_rd_ac2(self):
         with TemporaryDirectory() as work:
             outer = Path(work)

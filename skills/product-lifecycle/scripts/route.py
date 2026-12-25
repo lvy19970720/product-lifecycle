@@ -18,6 +18,55 @@ LETTER_COMMAND = re.compile(
 )
 VAGUE_COMMANDS = {"帮我处理一下", "处理一下", "看看", "搞一下", "帮我看看"}
 FRONTEND_KEYWORDS = ("前端", "react", "vue", "页面", "样式", "组件", "浏览器")
+REFERENCE_SECTION = re.compile(
+    r"(?mi)^\s{0,3}(?:#{1,6}\s*)?(?:参考材料|引用材料|附件内容|引用|示例|"
+    r"references?|attached material|examples?)\s*[:：]?\s*(?:$|(?<=[:：]))"
+)
+READ_ONLY_REQUEST = re.compile(
+    r"^(?:请\s*|帮我\s*)?(?:只分析|仅分析|只评估|仅评估|先分析|"
+    r"分析|评估|判断)(?!报告)"
+)
+DOCUMENT_EDIT = re.compile(
+    r"^(?:请\s*|帮我\s*|只|仅)*(?:整理|修订|编辑|更新|修改|改写|补充)"
+)
+MARKDOWN_PATH = re.compile(
+    r"`([^`\r\n]+?\.md)`|(?<![\w/\\.-])([\w./\\-]+\.md)(?![\w.-])",
+    re.IGNORECASE,
+)
+
+
+def request_only(text):
+    head = REFERENCE_SECTION.split(text, maxsplit=1)[0]
+    lines = []
+    fence = None
+    for line in head.splitlines():
+        trimmed = line.lstrip()
+        marker = trimmed[:3]
+        if marker in {"```", "~~~"}:
+            if fence is None:
+                fence = marker
+            elif marker == fence:
+                fence = None
+            continue
+        if fence is None and not trimmed.startswith(">"):
+            lines.append(line)
+    return "\n".join(lines).strip()
+
+
+def document_targets(text):
+    paths = []
+    for match in MARKDOWN_PATH.finditer(text):
+        raw = (match.group(1) or match.group(2)).replace("\\", "/")
+        path = Path(raw)
+        if (
+            raw.startswith(("/", "~"))
+            or ":" in raw
+            or ".." in path.parts
+            or not path.parts
+        ):
+            return ()
+        paths.append(path.as_posix())
+    return tuple(dict.fromkeys(paths))
 
 
 def rule(
@@ -325,8 +374,44 @@ def build(
     return result
 
 
-def resolve(text, project=None):
-    normalized = text.strip().lower()
+def resolve(text, project=None, references=()):
+    request = request_only(text)
+    result = resolve_request(request, project=project)
+    result["reference_count"] = len(references) + int(request != text.strip())
+    return result
+
+
+def resolve_request(text, project=None):
+    normalized = text.lower()
+    if READ_ONLY_REQUEST.match(normalized):
+        return build(
+            text,
+            "analysis",
+            "analysis",
+            "read_only_analysis",
+            None,
+            BASE_REFERENCES,
+            (),
+            "none",
+            "report_analysis_without_writing",
+            False,
+            project=project,
+        )
+    targets = document_targets(text) if DOCUMENT_EDIT.match(text) else ()
+    if targets:
+        return build(
+            text,
+            "maintenance",
+            "micro",
+            "document_edit",
+            None,
+            BASE_REFERENCES,
+            targets,
+            "named_documents_only",
+            "stop_after_verified_document_edit",
+            False,
+            project=project,
+        )
     if not normalized or normalized in VAGUE_COMMANDS:
         return build(
             text,
@@ -402,14 +487,26 @@ def resolve(text, project=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--text", required=True, help="Current user request text")
+    parser.add_argument(
+        "--request",
+        "--text",
+        dest="request",
+        required=True,
+        help="Current user request, without attached material",
+    )
+    parser.add_argument(
+        "--reference",
+        action="append",
+        default=[],
+        help="Inert quoted material; repeat for multiple references",
+    )
     parser.add_argument(
         "--project",
         type=Path,
         help="Optional target project path; routing stays read-only",
     )
     args = parser.parse_args(argv)
-    result = resolve(args.text, project=args.project)
+    result = resolve(args.request, project=args.project, references=args.reference)
     json.dump(result, sys.stdout, ensure_ascii=False, indent=2, sort_keys=True)
     sys.stdout.write("\n")
     return 0

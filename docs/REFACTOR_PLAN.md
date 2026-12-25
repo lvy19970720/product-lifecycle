@@ -30,12 +30,13 @@
   - V3 基线在 Python 3.12.10 UTF-8 模式通过 57 项测试，编译、Ruff lint、50 个文件格式检查及技能结构检查通过。安装副本的 route.py、verify.py 与维护源码不同，以 Git 维护源为基线。
   - 交接：进入 Phase 1，无需修改安装副本。
 
-- [ ] **Phase 1 · 路由与进度恢复**
+- [x] **Phase 1 · 路由与进度恢复**
   - **前置依赖**：Phase 0。
   - 输入为路由输出契约、Git 与蓝图恢复样例。
   - 输出为 route.py、check.py、写入守卫、相应参考文档和测试。
   - 待激活：`tests/test_rd_workflow.py::test_rd_ac1`、`tests/test_rd_workflow.py::test_rd_ac2`。
   - 准出标准为 RD-AC1、RD-AC2 通过，并对公共流程执行 V3。
+  - 交接：V3 运行 60 项，59 项通过，Phase 2 待激活 1 项。路由、写入守卫与状态恢复的 CLI 已用隔离样本复核，进入 Phase 2。
 
 - [ ] **Phase 2 · 实证验收门禁**
   - **前置依赖**：Phase 1。

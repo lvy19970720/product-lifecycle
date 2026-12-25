@@ -16,8 +16,39 @@ from pathlib import Path
 
 PLAN_FILES = ("docs/ITERATION_PLAN.md", "docs/REFACTOR_PLAN.md")
 PHASE_HEADING = re.compile(r"(?m)^- \[([ xX])\] \*{0,2}Phase\s+(\d+)\b[^\n]*$")
-DEPENDENCY_LINE = re.compile(r"(?:\*\*前置依赖\*\*|前置依赖)\s*[:：]?\s*([^\n]*)")
-COMMIT_PHASE = re.compile(r"\bphase[-_ ]?(\d+)\b", re.IGNORECASE)
+DEPENDENCY_LINE = re.compile(
+    r"(?m)^[ \t]*(?:-\s+)?\*{0,2}前置依赖[：:]?\*{0,2}[：:]?[ \t]*([^\n]*)"
+)
+BASELINE_LINE = re.compile(
+    r"(?mi)^(?:>\s*)?[^\n]*?(?:立项基线|基线提交|baseline commit)"
+    r"\*{0,2}[ \t]*[:：]?[ \t]*\x60?([0-9a-f]{7,64})\b"
+)
+PHASE_COMMIT_LINE = re.compile(
+    r"(?mi)^[ \t]*(?:[-*]\s+)?\*{0,2}(?:阶段提交|交付提交)"
+    r"\*{0,2}[ \t]*[:：][ \t]*\x60?([0-9a-f]{7,64})\b"
+)
+DEPENDENCY_ITEM = re.compile(
+    r"(?:Phase\s*)?(\d+)(?:\s*[-–—~～至]\s*(?:Phase\s*)?(\d+))?", re.IGNORECASE
+)
+DEPENDENCY_SEPARATOR = re.compile(r"\s*[,，、及和与]\s*")
+COMMIT_PHASE = re.compile(r"^[\w-]+\(phase-(\d+)\):", re.IGNORECASE)
+
+
+def parse_dependencies(text):
+    text = text.strip().replace("\x60", "").rstrip(".。")
+    if not text or re.match(r"^无(?:[。\s]|$)", text):
+        return []
+    dependencies = set()
+    for token in DEPENDENCY_SEPARATOR.split(text):
+        match = DEPENDENCY_ITEM.fullmatch(token.strip())
+        if match is None:
+            raise ValueError(f"invalid phase dependency: {text}")
+        first = int(match.group(1))
+        last = int(match.group(2) or first)
+        if last < first or last - first > 1000:
+            raise ValueError(f"invalid phase range: {token}")
+        dependencies.update(range(first, last + 1))
+    return sorted(dependencies)
 
 
 def parse_plan(text):
@@ -27,22 +58,31 @@ def parse_plan(text):
         end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
         body = text[match.end() : end]
         dependency_match = DEPENDENCY_LINE.search(body)
-        dependencies = []
-        if dependency_match:
-            dependencies = [
-                int(number)
-                for number in re.findall(r"Phase\s*(\d+)", dependency_match.group(1))
-            ]
-        phases[int(match.group(2))] = {
+        recorded = PHASE_COMMIT_LINE.findall(body)
+        number = int(match.group(2))
+        if number in phases or len(recorded) > 1:
+            raise ValueError(f"ambiguous records for Phase {number}")
+        phases[number] = {
             "checked": match.group(1).lower() == "x",
-            "dependencies": dependencies,
+            "dependencies": parse_dependencies(dependency_match.group(1))
+            if dependency_match
+            else [],
+            "recorded_commit": recorded[0] if recorded else None,
         }
+    for number, phase in phases.items():
+        if any(
+            dependency not in phases or dependency >= number
+            for dependency in phase["dependencies"]
+        ):
+            raise ValueError(
+                f"Phase {number} depends on an undefined or non-preceding phase"
+            )
     return phases
 
 
 def git_run(root, *arguments):
     return subprocess.run(
-        ["git", "-C", str(root), *arguments],
+        ["git", "--no-optional-locks", "-C", str(root), *arguments],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -51,13 +91,22 @@ def git_run(root, *arguments):
     )
 
 
-def commit_phase_set(root):
-    log = git_run(root, "log", "--format=%s")
+def phase_commits(root, revision=None):
+    log = git_run(
+        root,
+        "log",
+        "--first-parent",
+        "--format=%H%x09%s",
+        *([revision] if revision else []),
+    )
     if log.returncode != 0:
         return None
-    referenced = set()
-    for subject in log.stdout.splitlines():
-        referenced.update(int(number) for number in COMMIT_PHASE.findall(subject))
+    referenced = {}
+    for line in log.stdout.splitlines():
+        oid, _, subject = line.partition("\t")
+        match = COMMIT_PHASE.match(subject)
+        if match:
+            referenced.setdefault(int(match.group(1)), []).append(oid)
     return referenced
 
 
@@ -75,77 +124,105 @@ def next_resumable_phase(phases, completed):
             continue
         if all(dependency in completed for dependency in phase["dependencies"]):
             return number
+        return None
     return None
 
 
-def check_project(root):
-    root = root.resolve()
-    existing_plans = [
-        relative for relative in PLAN_FILES if (root / relative).is_file()
-    ]
-    plans_found = []
-    parsed = {}
-    unparseable = []
-    for relative in existing_plans:
-        path = root / relative
-        phases = parse_plan(path.read_text(encoding="utf-8", errors="replace"))
-        if phases:
-            plans_found.append(relative)
-            parsed[relative] = phases
-        else:
-            unparseable.append(relative)
-
+def check_project(root, plan=None, baseline=None):
+    requested_root = root.resolve()
     blockers = []
     details = {}
-    git_present = (root / ".git").exists()
-
-    if not existing_plans:
-        blockers.append("missing_plan")
-        details["missing_plan"] = {"searched": list(PLAN_FILES)}
-    elif len(existing_plans) > 1:
-        blockers.append("multiple_active_plans")
-        details["multiple_active_plans"] = {"plans": existing_plans}
-    elif not plans_found:
-        blockers.append("invalid_plan_format")
-        details["invalid_plan_format"] = {"plans": unparseable}
-
-    active_plan = (
-        plans_found[0] if len(existing_plans) == 1 and len(plans_found) == 1 else None
-    )
-    phases = parsed[active_plan] if active_plan else {}
-    completed = sorted(number for number, phase in phases.items() if phase["checked"])
-
-    mismatch = {}
-    if git_present:
-        referenced = commit_phase_set(root)
-        if referenced is None:
-            blockers.append("git_unavailable")
-            details["git_unavailable"] = {"reason": "git log failed"}
+    warnings = []
+    try:
+        git_root = git_run(requested_root, "rev-parse", "--show-toplevel")
+    except FileNotFoundError:
+        git_root = None
+    git_present = git_root is not None and git_root.returncode == 0
+    root = Path(git_root.stdout.strip()).resolve() if git_present else requested_root
+    if not git_present and any(
+        (parent / ".git").exists() for parent in (root, *root.parents)
+    ):
+        details["git_unavailable"] = {"reason": "could not identify Git worktree"}
+    candidates = {
+        (root / name).resolve() for name in PLAN_FILES if (root / name).is_file()
+    }
+    if plan is not None:
+        explicit = (root / plan).resolve()
+        if not explicit.is_file():
+            details["missing_plan"] = {"searched": [str(explicit)]}
         else:
-            missing_commits = [
-                number for number in completed if number not in referenced
-            ]
-            unchecked_with_commit = [
-                number
-                for number, phase in sorted(phases.items())
-                if not phase["checked"] and number in referenced
-            ]
-            if missing_commits or unchecked_with_commit:
-                mismatch["checked_without_commit"] = missing_commits
-                mismatch["unchecked_with_commit"] = unchecked_with_commit
-                blockers.append("plan_commit_mismatch")
-                details["plan_commit_mismatch"] = mismatch
+            candidates.add(explicit)
+    elif git_present and requested_root != root and not candidates:
+        details["plan_scope_unclear"] = {
+            "reason": "specify the outer blueprint with --plan"
+        }
+    labels = {
+        path: path.relative_to(root).as_posix()
+        if path.is_relative_to(root)
+        else str(path)
+        for path in candidates
+    }
+    plans_found = sorted(labels.values())
+    active_plan = None
+    phases = {}
+    recorded_baseline = None
+    if len(candidates) > 1:
+        details["multiple_active_plans"] = {"plans": plans_found}
+    elif not candidates:
+        if "plan_scope_unclear" not in details:
+            details.setdefault("missing_plan", {"searched": list(PLAN_FILES)})
+    elif "missing_plan" not in details:
+        path = next(iter(candidates))
+        try:
+            content = path.read_text(encoding="utf-8-sig")
+            phases = parse_plan(content)
+            if not phases:
+                raise ValueError("no phase headings")
+            baselines = set(BASELINE_LINE.findall(content.split("## 4.", 1)[0]))
+            if len(baselines) > 1:
+                raise ValueError("multiple baseline commits")
+            recorded_baseline = next(iter(baselines), None)
+            active_plan = labels[path]
+        except (OSError, ValueError) as exc:
+            phases = {}
+            details["invalid_plan_format"] = {"plans": plans_found, "reason": str(exc)}
 
+    completed = sorted(number for number, phase in phases.items() if phase["checked"])
+    baseline_commit = head_commit = branch = None
+    if git_present:
+        head = git_run(root, "rev-parse", "--verify", "HEAD")
+        head_commit = head.stdout.strip() if head.returncode == 0 else None
+        branch_result = git_run(root, "symbolic-ref", "-q", "--short", "HEAD")
+        branch = branch_result.stdout.strip() or None
+        if active_plan and head_commit:
+            baseline_commit = validate_history(
+                root, phases, baseline, recorded_baseline, details, warnings
+            )
+        elif active_plan:
+            details["git_unavailable"] = {"reason": "HEAD has no commit"}
         entries = working_tree_entries(root)
         if entries is None:
-            if "git_unavailable" not in blockers:
-                blockers.append("git_unavailable")
             details.setdefault("git_unavailable", {"reason": "git status failed"})
         elif entries:
-            blockers.append("working_tree_conflict")
             details["working_tree_conflict"] = {"entries": entries}
+    elif baseline or recorded_baseline:
+        details["plan_scope_unclear"] = {
+            "reason": "Git required to verify the stated baseline"
+        }
 
     next_phase = next_resumable_phase(phases, set(completed))
+    if next_phase is None and any(not phase["checked"] for phase in phases.values()):
+        details["phase_dependencies_incomplete"] = {"completed": completed}
+    inconsistent = [
+        number
+        for number in completed
+        if set(phases[number]["dependencies"]) - set(completed)
+    ]
+    if inconsistent:
+        details["phase_dependencies_incomplete"] = {
+            "checked_with_pending_dependencies": inconsistent
+        }
+    blockers = list(details)
     can_write = not blockers
     if blockers:
         next_action = "stop_writes_and_resolve_blockers"
@@ -159,6 +236,11 @@ def check_project(root):
         "active_plan": active_plan,
         "plans_found": plans_found,
         "git_present": git_present,
+        "head_commit": head_commit,
+        "branch": branch,
+        "baseline_commit": baseline_commit,
+        "phases": phases,
+        "warnings": warnings,
         "completed_phases": completed,
         "next_phase": next_phase,
         "blockers": blockers,
@@ -168,13 +250,75 @@ def check_project(root):
     }
 
 
+def resolve_commit(root, value):
+    if not re.fullmatch(r"[0-9a-f]{7,64}", value, re.IGNORECASE):
+        return None
+    result = git_run(root, "rev-parse", "--verify", f"{value}^{{commit}}")
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def validate_history(root, phases, baseline, recorded_baseline, details, warnings):
+    baseline_commit = None
+    if baseline or recorded_baseline:
+        baseline_commit = resolve_commit(root, baseline or recorded_baseline)
+        if (
+            not baseline_commit
+            or (
+                recorded_baseline
+                and resolve_commit(root, recorded_baseline) != baseline_commit
+            )
+            or git_run(
+                root, "merge-base", "--is-ancestor", baseline_commit, "HEAD"
+            ).returncode
+        ):
+            details["plan_scope_unclear"] = {
+                "reason": "invalid or conflicting iteration baseline"
+            }
+            return None
+    else:
+        warnings.append("legacy_plan_without_iteration_baseline")
+    referenced = phase_commits(
+        root, f"{baseline_commit}..HEAD" if baseline_commit else None
+    )
+    if referenced is None:
+        details["git_unavailable"] = {"reason": "git log failed"}
+        return baseline_commit
+    mismatch = {
+        "checked_without_commit": [],
+        "unchecked_with_commit": [],
+        "recorded_commit_invalid": [],
+    }
+    for number, phase in phases.items():
+        commits = referenced.get(number, [])
+        recorded = phase["recorded_commit"]
+        if recorded and (
+            not phase["checked"] or resolve_commit(root, recorded) not in commits
+        ):
+            mismatch["recorded_commit_invalid"].append(number)
+        if phase["checked"] and not commits:
+            mismatch["checked_without_commit"].append(number)
+        if not phase["checked"] and commits:
+            mismatch["unchecked_with_commit"].append(number)
+    if any(mismatch.values()):
+        details["plan_commit_mismatch"] = mismatch
+    return baseline_commit
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("root", type=Path, help="Target project root directory")
+    parser.add_argument("root", type=Path, nargs="?", help="Starting directory")
+    parser.add_argument("--project", type=Path, help="Explicit project directory")
+    parser.add_argument(
+        "--plan",
+        type=Path,
+        help="Explicit blueprint path, relative to Git root or absolute",
+    )
+    parser.add_argument("--baseline", help="Explicit iteration baseline commit")
     args = parser.parse_args(argv)
-    if not args.root.is_dir():
-        parser.exit(2, f"ERROR: project root is not a directory: {args.root}\n")
-    result = check_project(args.root)
+    project = args.project or args.root or Path.cwd()
+    if not project.is_dir():
+        parser.exit(2, f"ERROR: project root is not a directory: {project}\n")
+    result = check_project(project, args.plan, args.baseline)
     json.dump(result, sys.stdout, ensure_ascii=False, indent=2, sort_keys=True)
     sys.stdout.write("\n")
     return 0

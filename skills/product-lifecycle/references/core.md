@@ -32,10 +32,10 @@ python skills/product-lifecycle/scripts/scan.py <项目根目录>
 python skills/product-lifecycle/scripts/check.py <项目根目录>
 ```
 
-- 进度沿用目标项目的 `docs/ITERATION_PLAN.md` 或 `docs/REFACTOR_PLAN.md`；同一时刻只允许一份活跃蓝图。两份同时存在时报告 `multiple_active_plans` 并暂停写入。
-- 已完成阶段取蓝图勾选项；存在 Git 时，将已完成阶段与提交主题中的 `phase-N` 引用比对。勾选无对应提交，或存在对应提交但未勾选，报告 `plan_commit_mismatch`。
+- 从 Git 工作树根查找 `docs/ITERATION_PLAN.md` 或 `docs/REFACTOR_PLAN.md`。从外层启动时可使用 `--project <Git 工作树>` 和 `--plan <蓝图路径>`。同一工作树发现多份候选时报告 `multiple_active_plans`。
+- 新蓝图在标题区声明 `基线提交`。恢复时校验基线属于当前历史，仅匹配其后第一父链上形如 `feat(phase-N): ...` 的提交。阶段内已登记 `阶段提交` 的同时核验哈希。历史蓝图缺基线时报告兼容警告。
 - 工作区存在未提交改动（已暂存、未暂存或未跟踪）时报告 `working_tree_conflict`，保留现场并只暂停受影响的写入。
-- `next_phase` 是首个未勾选且前置依赖均已完成的阶段；任一阻塞项存在时 `can_write` 为 `false`，`next_action` 给出只读建议。
+- `next_phase` 取第一个未完成阶段，并要求其全部前置依赖完成。依赖支持列表和区间，如 `Phase 0, 2～4`。任一阻塞项存在时 `can_write` 为 `false`。
 - 恢复时先核对项目根目录、分支、活跃蓝图、工作区和最近提交。检查脚本不写文件，冲突前后文件摘要保持不变；需要恢复选项时把差异交给用户确认。
 - 没有 Git 时仍可依据蓝图勾选恢复下一步，但 `can_write` 只代表现有证据无冲突，不代表存在可追溯提交。
 - 蓝图是唯一状态源，不另建可独立修改的进度表。旧蓝图缺少字段时列出缺口，保留已完成内容。不得用 `/clear` 作为唯一恢复手段。

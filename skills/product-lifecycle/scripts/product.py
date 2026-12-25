@@ -163,12 +163,13 @@ def _normalize_path(project, raw):
     if not isinstance(raw, str) or not raw.strip():
         return None, "invalid_path"
     candidate = Path(raw)
-    if candidate.is_absolute():
-        try:
-            candidate = candidate.resolve().relative_to(project)
-        except ValueError:
-            return None, "path_outside_project"
-    if ".." in candidate.parts or not candidate.parts:
+    if ".." in candidate.parts:
+        return None, "path_outside_project"
+    try:
+        candidate = (project / candidate).resolve().relative_to(project)
+    except (ValueError, RuntimeError):
+        return None, "path_outside_project"
+    if not candidate.parts:
         return None, "path_outside_project"
     return candidate.as_posix(), None
 
