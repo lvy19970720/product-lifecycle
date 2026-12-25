@@ -48,10 +48,15 @@ python skills/product-lifecycle/scripts/verify.py classify --changes changes.jso
 4. 使用 [verify.py](../scripts/verify.py) 的 `gate` 命令核对交付快照：
 
 ```text
-python skills/product-lifecycle/scripts/verify.py gate delivery-gate.json
+python skills/product-lifecycle/scripts/verify.py collect --project PROJECT --cwd PROJECT/server --ac AC-1 --kind junit --artifact REPORT.xml -- python -m pytest --junitxml=REPORT.xml
+python skills/product-lifecycle/scripts/verify.py gate delivery-gate.json --project PROJECT
 ```
 
-快照字段：`scheduled_tests`（蓝图登记）、`activated_tests`（已启用）、`pending_tests`（本轮遗留）、`test_results`（`id` 与 `status`）、`review_findings`（`id`、`severity`、`confirmed`、`status`）。已登记未启用、遗留 Pending、失败或未完成测试、缺少测试结果，或存在未关闭的确认级 P0/P1 时，`passes` 必须为 `false`。
+在 `required_evidence` 按证据 ID 登记蓝图要求的 `ac`、`kind` 和测试 `selector`。在 `evidence` 放相同 ID 的收据。`collect` 执行实际命令，记录命令、目录、退出码、快照、摘要及原始产物路径和 SHA-256。报告与收据放在工作树外或已忽略的目录，报告使用新的绝对路径。`command` 类型自动保存标准输出和标准错误，其余类型由测试命令生成指定报告。
+
+`junit` 用 `classname::name` 定位用例。`playwright` 用 `外层套件::内层套件::用例标题::项目名` 定位 JSON 报告中的用例。`manual` 的原始确认记录含 `ac`、`snapshot`、`decision: approved`、`confirmed_by`、`reason`，其收据记录同一 AC 和快照、报告路径、摘要及 SHA-256。可给测试声明 `skip_approval`，引用同 AC 的必需人工确认项。
+
+`code-snapshot PROJECT` 输出当前 Git 提交及工作树补丁标识。门禁同时检查 `scheduled_tests`、`activated_tests`、`pending_tests`、`test_results` 和 `review_findings`（有对应阶段要求时填入）。空契约、证据缺失、过期快照、失败测试、未批准跳过或已确认的阻断问题使门禁返回 1，输入错误返回 2，通过返回 0。
 
 ## 5. 蓝图 Phase 四步闭环
 

@@ -15,8 +15,11 @@ explicit diagnostics file.
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
+
+from evidence import code_snapshot, collect, verify_evidence
 
 VALID_SCOPES = {"internal", "public", "shared", "unknown"}
 SAFE_KINDS = {"style", "docs", "comment", "internal"}
@@ -522,6 +525,22 @@ def main(argv=None):
         "gate", help="Check phase delivery gate snapshot JSON"
     )
     gate_parser.add_argument("snapshot", type=Path, help="Delivery snapshot JSON")
+    gate_parser.add_argument("--project", type=Path, help="Git worktree under test")
+
+    identify = commands.add_parser("code-snapshot", help="Identify the code under test")
+    identify.add_argument("project", type=Path)
+
+    collector = commands.add_parser(
+        "collect", help="Run a command and capture its evidence"
+    )
+    collector.add_argument("--project", required=True, type=Path)
+    collector.add_argument("--cwd", type=Path)
+    collector.add_argument("--ac", required=True)
+    collector.add_argument(
+        "--kind", choices=("command", "junit", "playwright"), required=True
+    )
+    collector.add_argument("--artifact", required=True, type=Path)
+    collector.add_argument("argv", nargs=argparse.REMAINDER)
 
     snapshot_parser = commands.add_parser(
         "snapshot", help="Hash workspace files without modifying them"
@@ -553,7 +572,24 @@ def main(argv=None):
             )
             result = classify(spec, results)
         elif args.command == "gate":
-            result = gate_delivery(_load_json(args.snapshot, "delivery snapshot"))
+            payload = _load_json(args.snapshot, "delivery snapshot")
+            result = gate_delivery(payload)
+            problems, checked = verify_evidence(payload, args.project)
+            result["problems"].extend(problems)
+            result["passes"] = not result["problems"]
+            result["evidence_status"] = checked
+        elif args.command == "code-snapshot":
+            result = {"snapshot": code_snapshot(args.project)}
+        elif args.command == "collect":
+            command = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
+            result = collect(
+                args.project,
+                args.cwd or args.project,
+                args.kind,
+                args.artifact,
+                command,
+            )
+            result["ac"] = args.ac
         elif args.command == "snapshot":
             if not args.project.is_dir():
                 parser.exit(
@@ -573,9 +609,13 @@ def main(argv=None):
                     + "\n",
                     encoding="utf-8",
                 )
-    except (OSError, TypeError, ValueError) as exc:
+    except (OSError, TypeError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(2, f"ERROR: {exc}\n")
     _dump(result)
+    if args.command == "gate":
+        return 0 if result["passes"] else 1
+    if args.command == "collect":
+        return 0 if result["exit_code"] == 0 else 1
     return 0
 
 

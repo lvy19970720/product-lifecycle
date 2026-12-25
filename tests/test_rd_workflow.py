@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import sys
@@ -108,13 +109,188 @@ class ResearchWorkflowTests(unittest.TestCase):
             self.assertIn("working_tree_conflict", dirty["blockers"])
             self.assertEqual(pending.read_text(encoding="utf-8"), "keep local changes")
 
-    @unittest.skip("Pending Phase 2: RD-AC3")
     def test_rd_ac3(self):
         with TemporaryDirectory() as work:
-            spec = Path(work) / "gate.json"
+            root = Path(work)
+            project = root / "project"
+            project.mkdir()
+            git(project, "init", "-q")
+            git(
+                project,
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.test",
+                "commit",
+                "--allow-empty",
+                "-qm",
+                "baseline",
+            )
+            spec = root / "gate.json"
+
+            def gate(payload, expected_code):
+                spec.write_text(json.dumps(payload), encoding="utf-8")
+                response = run("verify.py", "gate", spec, "--project", project)
+                self.assertEqual(response.returncode, expected_code, response.stderr)
+                verdict = json.loads(response.stdout)
+                self.assertEqual(verdict["passes"], expected_code == 0)
+                return verdict
+
             for payload in ({}, {"test_results": [{"id": "test", "status": "failed"}]}):
                 with self.subTest(payload=payload):
-                    spec.write_text(json.dumps(payload), encoding="utf-8")
-                    result = run("verify.py", "gate", spec)
-                    self.assertNotEqual(result.returncode, 0)
-                    self.assertFalse(json.loads(result.stdout)["passes"])
+                    gate(payload, 1)
+
+            contract = {
+                "suite": {"ac": "RD-AC3", "kind": "junit", "selector": "tests::test_ok"}
+            }
+            for name, testcase, code, expected in (
+                ("passed", '<testcase classname="tests" name="test_ok"/>', 0, "passed"),
+                (
+                    "missing",
+                    '<testcase classname="tests" name="test_other"/>',
+                    1,
+                    "missing_or_ambiguous_test",
+                ),
+                (
+                    "skipped",
+                    '<testcase classname="tests" name="test_ok"><skipped/></testcase>',
+                    1,
+                    "skipped",
+                ),
+                (
+                    "failed",
+                    '<testcase classname="tests" name="test_ok"><failure/></testcase>',
+                    1,
+                    "failed",
+                ),
+            ):
+                artifact = root / f"{name}.xml"
+                xml = f"<testsuites><testsuite>{testcase}</testsuite></testsuites>"
+                receipt = self.output(
+                    "verify.py",
+                    "collect",
+                    "--project",
+                    project,
+                    "--kind",
+                    "junit",
+                    "--ac",
+                    "RD-AC3",
+                    "--artifact",
+                    artifact,
+                    "--",
+                    sys.executable,
+                    "-c",
+                    f"from pathlib import Path; Path({str(artifact)!r}).write_text({xml!r})",
+                )
+                payload = {
+                    "required_evidence": contract,
+                    "evidence": {"suite": receipt},
+                }
+                verdict = gate(payload, code)
+                self.assertEqual(verdict["evidence_status"]["suite"], expected)
+
+            playwright = root / "playwright.json"
+            report = {
+                "suites": [
+                    {
+                        "title": "demo.spec.ts",
+                        "specs": [
+                            {
+                                "title": "renders",
+                                "tests": [
+                                    {
+                                        "projectName": "chromium",
+                                        "expectedStatus": "passed",
+                                        "status": "expected",
+                                        "results": [{"status": "passed"}],
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+            playwright_receipt = self.output(
+                "verify.py",
+                "collect",
+                "--project",
+                project,
+                "--kind",
+                "playwright",
+                "--ac",
+                "RD-AC3",
+                "--artifact",
+                playwright,
+                "--",
+                sys.executable,
+                "-c",
+                f"from pathlib import Path; Path({str(playwright)!r}).write_text({json.dumps(report)!r})",
+            )
+            browser_gate = {
+                "required_evidence": {
+                    "browser": {
+                        "kind": "playwright",
+                        "ac": "RD-AC3",
+                        "selector": "demo.spec.ts::renders::chromium",
+                    }
+                },
+                "evidence": {"browser": playwright_receipt},
+            }
+            gate(browser_gate, 0)
+            playwright.write_text("{}", encoding="utf-8")
+            self.assertEqual(
+                gate(browser_gate, 1)["evidence_status"]["browser"], "invalid_artifact"
+            )
+
+            failed = run(
+                "verify.py",
+                "collect",
+                "--project",
+                project,
+                "--kind",
+                "command",
+                "--ac",
+                "RD-AC3",
+                "--artifact",
+                root / "failure.log",
+                "--",
+                sys.executable,
+                "-c",
+                "raise SystemExit(7)",
+            )
+            self.assertEqual(failed.returncode, 1)
+            self.assertEqual(json.loads(failed.stdout)["exit_code"], 7)
+
+            receipt = json.loads(run("verify.py", "code-snapshot", project).stdout)
+            manual = root / "manual.json"
+            manual.write_text(
+                json.dumps(
+                    {
+                        "decision": "approved",
+                        "ac": "RD-AC3",
+                        "snapshot": receipt["snapshot"],
+                        "confirmed_by": "fixture",
+                        "reason": "reviewed in acceptance fixture",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            evidence = {
+                "snapshot": receipt["snapshot"],
+                "kind": "manual",
+                "ac": "RD-AC3",
+                "summary": "manual review",
+                "artifact": str(manual),
+                "sha256": hashlib.sha256(manual.read_bytes()).hexdigest(),
+            }
+            payload = {
+                "required_evidence": {"manual": {"kind": "manual", "ac": "RD-AC3"}},
+                "evidence": {"manual": evidence},
+            }
+            gate(payload, 0)
+            (project / "local.txt").write_text("changed patch", encoding="utf-8")
+            self.assertEqual(gate(payload, 1)["evidence_status"]["manual"], "stale")
+            self.assertEqual(
+                gate({**payload, "evidence": {}}, 1)["evidence_status"]["manual"],
+                "missing",
+            )

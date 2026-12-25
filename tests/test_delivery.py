@@ -101,10 +101,54 @@ class DeliveryTests(AcceptanceCase):
         return json.loads(result.stdout)
 
     def gate_case(self, root, name, payload):
+        from tests.test_state import git
+
+        project = root / "project"
+        if not project.is_dir():
+            project.mkdir()
+            git(project, "init", "-q")
+            git(
+                project,
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.test",
+                "commit",
+                "--allow-empty",
+                "-qm",
+                "baseline",
+            )
+        observed = self.run_command(
+            VERIFY,
+            "collect",
+            "--project",
+            str(project),
+            "--ac",
+            "AC-7",
+            "--kind",
+            "command",
+            "--artifact",
+            str(root / f"{name}.log"),
+            "--",
+            sys.executable,
+            "-c",
+            "print('delivery fixture')",
+        )
+        self.assertEqual(observed.returncode, 0, observed.stderr)
+        payload = {
+            **payload,
+            "required_evidence": {"run": {"ac": "AC-7", "kind": "command"}},
+            "evidence": {"run": json.loads(observed.stdout)},
+        }
         payload_path = self.write_json(root / f"{name}-gate.json", payload)
-        result = self.run_command(VERIFY, "gate", str(payload_path))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        return json.loads(result.stdout)
+        result = self.run_command(
+            VERIFY, "gate", str(payload_path), "--project", str(project)
+        )
+        verdict = json.loads(result.stdout)
+        self.assertEqual(
+            result.returncode, 0 if verdict["passes"] else 1, result.stderr
+        )
+        return verdict
 
     def test_ac06(self):
         internal_styles = [
