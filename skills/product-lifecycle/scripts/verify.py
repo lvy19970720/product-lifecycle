@@ -374,7 +374,7 @@ def _string_list(payload, field, problems):
     return result
 
 
-def gate_delivery(payload):
+def gate_delivery(payload, project=None):
     if not isinstance(payload, dict):
         raise TypeError("delivery snapshot must be a JSON object")
     problems = []
@@ -449,6 +449,8 @@ def gate_delivery(payload):
     if blocking_findings:
         _add(problems, "confirmed_blocking_findings")
 
+    evidence_problems, checked_evidence = verify_evidence(payload, project)
+    problems.extend(evidence_problems)
     ordered_problems = _unique(problems)
     return {
         "passes": not ordered_problems,
@@ -463,6 +465,7 @@ def gate_delivery(payload):
         "missing_test_results": missing_results,
         "blocking_findings": blocking_findings,
         "activation_complete": not missing_activation and not unexpected_activation,
+        "evidence_status": checked_evidence,
     }
 
 
@@ -572,12 +575,9 @@ def main(argv=None):
             )
             result = classify(spec, results)
         elif args.command == "gate":
-            payload = _load_json(args.snapshot, "delivery snapshot")
-            result = gate_delivery(payload)
-            problems, checked = verify_evidence(payload, args.project)
-            result["problems"].extend(problems)
-            result["passes"] = not result["problems"]
-            result["evidence_status"] = checked
+            result = gate_delivery(
+                _load_json(args.snapshot, "delivery snapshot"), args.project
+            )
         elif args.command == "code-snapshot":
             result = {"snapshot": code_snapshot(args.project)}
         elif args.command == "collect":

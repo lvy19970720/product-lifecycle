@@ -20,6 +20,12 @@ def git_bytes(project, *args):
 
 
 def code_snapshot(project):
+    project = project.resolve()
+    root = Path(
+        os.fsdecode(git_bytes(project, "rev-parse", "--show-toplevel")).strip()
+    ).resolve()
+    if project != root:
+        raise ValueError("specify the Git worktree root for evidence")
     head = git_bytes(project, "rev-parse", "HEAD").decode("ascii").strip()
     diff = git_bytes(
         project,
@@ -205,7 +211,8 @@ def verify_evidence(payload, project):
             not nonempty(evidence_id)
             or not isinstance(expected, dict)
             or not nonempty(expected.get("ac"))
-            or expected.get("kind") not in KINDS
+            or not nonempty(expected.get("kind"))
+            or expected["kind"] not in KINDS
             or (
                 expected["kind"] in {"junit", "playwright"}
                 and not nonempty(expected.get("selector"))

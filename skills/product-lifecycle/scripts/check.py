@@ -91,13 +91,14 @@ def git_run(root, *arguments):
     )
 
 
-def phase_commits(root, revision=None):
+def phase_commits(root, revision=None, plan_path=None, plan_baseline=None):
     log = git_run(
         root,
         "log",
-        "--first-parent",
+        *(["--full-history"] if plan_path else ["--first-parent"]),
         "--format=%H%x09%s",
         *([revision] if revision else []),
+        *(["--", plan_path] if plan_path else []),
     )
     if log.returncode != 0:
         return None
@@ -106,6 +107,12 @@ def phase_commits(root, revision=None):
         oid, _, subject = line.partition("\t")
         match = COMMIT_PHASE.match(subject)
         if match:
+            if plan_path and plan_baseline:
+                plan = git_run(root, "show", f"{oid}:{plan_path}")
+                if plan.returncode or plan_baseline not in BASELINE_LINE.findall(
+                    plan.stdout.split("## 4.", 1)[0]
+                ):
+                    continue
             referenced.setdefault(int(match.group(1)), []).append(oid)
     return referenced
 
@@ -196,7 +203,13 @@ def check_project(root, plan=None, baseline=None):
         branch = branch_result.stdout.strip() or None
         if active_plan and head_commit:
             baseline_commit = validate_history(
-                root, phases, baseline, recorded_baseline, details, warnings
+                root,
+                phases,
+                active_plan,
+                baseline,
+                recorded_baseline,
+                details,
+                warnings,
             )
         elif active_plan:
             details["git_unavailable"] = {"reason": "HEAD has no commit"}
@@ -257,7 +270,9 @@ def resolve_commit(root, value):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def validate_history(root, phases, baseline, recorded_baseline, details, warnings):
+def validate_history(
+    root, phases, active_plan, baseline, recorded_baseline, details, warnings
+):
     baseline_commit = None
     if baseline or recorded_baseline:
         baseline_commit = resolve_commit(root, baseline or recorded_baseline)
@@ -277,8 +292,18 @@ def validate_history(root, phases, baseline, recorded_baseline, details, warning
             return None
     else:
         warnings.append("legacy_plan_without_iteration_baseline")
+    tracked_plan = (
+        active_plan
+        if baseline_commit
+        and not Path(active_plan).is_absolute()
+        and git_run(root, "cat-file", "-e", f"HEAD:{active_plan}").returncode == 0
+        else None
+    )
     referenced = phase_commits(
-        root, f"{baseline_commit}..HEAD" if baseline_commit else None
+        root,
+        f"{baseline_commit}..HEAD" if baseline_commit else None,
+        tracked_plan,
+        recorded_baseline,
     )
     if referenced is None:
         details["git_unavailable"] = {"reason": "git log failed"}

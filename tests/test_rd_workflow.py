@@ -103,9 +103,31 @@ class ResearchWorkflowTests(unittest.TestCase):
             self.assertEqual(inner["baseline_commit"], baseline)
             self.assertEqual(inner["phases"]["7"]["dependencies"], [1, 2, 3, 4, 5, 6])
             self.assertNotIn("plan_commit_mismatch", inner["blockers"])
+            tracked = project / "docs" / "REFACTOR_PLAN.md"
+            tracked.parent.mkdir()
+            tracked.write_text(plan.read_text(encoding="utf-8"), encoding="utf-8")
+            git(project, "add", "docs/REFACTOR_PLAN.md")
+            identity = (
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.test",
+            )
+            git(project, *identity, "commit", "-qm", "docs(plan): start new iteration")
+            git(
+                project,
+                *identity,
+                "commit",
+                "--allow-empty",
+                "-qm",
+                "feat(phase-1): unrelated iteration",
+            )
+            current = self.output("check.py", tracked.parent)
+            self.assertEqual(current["next_phase"], 1)
+            self.assertTrue(current["can_write"])
             pending = project / "user.txt"
             pending.write_text("keep local changes", encoding="utf-8")
-            dirty = self.output("check.py", project, "--plan", plan)
+            dirty = self.output("check.py", project)
             self.assertIn("working_tree_conflict", dirty["blockers"])
             self.assertEqual(pending.read_text(encoding="utf-8"), "keep local changes")
 

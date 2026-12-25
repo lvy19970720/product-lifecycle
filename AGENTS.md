@@ -1,6 +1,6 @@
 # AI Coding Max 工程约定
 
-源码位于 `skills/product-lifecycle/`，仓库校验工具位于 `tools/`，测试位于 `tests/`。当前阶段和验收契约见 [研发工程工具改造蓝图](docs/REFACTOR_PLAN.md)，v3 的验收登记见 [归档蓝图](docs/archive/2026-12-17-product-lifecycle-v3/ITERATION_PLAN.md)。工程闭环和分级验证见上一级提示词库的 `AGENTS.md`。
+源码位于 `skills/product-lifecycle/`，仓库校验工具位于 `tools/`，测试位于 `tests/`。研发工程改造的阶段和验收契约见 [工具改造归档](docs/archive/2026-12-25-rd-engineering/REFACTOR_PLAN.md)，v3 的验收登记见 [v3 归档蓝图](docs/archive/2026-12-17-product-lifecycle-v3/ITERATION_PLAN.md)。工程闭环和分级验证见上一级提示词库的 `AGENTS.md`。
 
 | 用途 | 在仓库根目录运行 |
 | --- | --- |

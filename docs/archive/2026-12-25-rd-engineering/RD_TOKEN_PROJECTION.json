@@ -1,0 +1,84 @@
+{
+  "source_commit": "39657a89",
+  "encoding": "o200k_base",
+  "root_before": 14097,
+  "root_projected_after": 12237,
+  "all_before_median": 14097.0,
+  "all_projected_after_median": 13327.5,
+  "routine_before_median": 15091.5,
+  "routine_projected_after_median": 13231.5,
+  "tasks": [
+    {
+      "task": "检查前台界面文案",
+      "scope": "web",
+      "before": 16086,
+      "projected_after": 14226
+    },
+    {
+      "task": "修正列表布局",
+      "scope": "web",
+      "before": 16086,
+      "projected_after": 14226
+    },
+    {
+      "task": "核对前端请求入口",
+      "scope": "web",
+      "before": 16086,
+      "projected_after": 14226
+    },
+    {
+      "task": "检查后台页面空态",
+      "scope": "web",
+      "before": 16086,
+      "projected_after": 14226
+    },
+    {
+      "task": "修复 API 参数校验",
+      "scope": "",
+      "before": 14097,
+      "projected_after": 12237
+    },
+    {
+      "task": "补认证测试",
+      "scope": "",
+      "before": 14097,
+      "projected_after": 12237
+    },
+    {
+      "task": "只分析迭代进度",
+      "scope": "",
+      "before": 14097,
+      "projected_after": 12237
+    },
+    {
+      "task": "只整理两份指定文档",
+      "scope": "",
+      "before": 14097,
+      "projected_after": 12237
+    },
+    {
+      "task": "调整故事板模型段长",
+      "scope": "video",
+      "before": 14097,
+      "projected_after": 14111
+    },
+    {
+      "task": "排查视频生成分镜",
+      "scope": "video",
+      "before": 14097,
+      "projected_after": 14111
+    },
+    {
+      "task": "核对 Worker 取件周期",
+      "scope": "performance",
+      "before": 14097,
+      "projected_after": 12544
+    },
+    {
+      "task": "评估端到端采样规则",
+      "scope": "performance",
+      "before": 14097,
+      "projected_after": 12544
+    }
+  ]
+}
